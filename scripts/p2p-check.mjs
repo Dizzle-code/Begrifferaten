@@ -62,12 +62,12 @@ await new Promise((r) => server.stdout.on('data', (d) => String(d).includes('Loc
 const BASE = `http://localhost:${PORT}/`
 
 const browser = await chromium.launch()
-async function player(name) {
+async function player(name, url = BASE) {
   // separate contexts = separate devices (own storage, own WebRTC stack)
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const p = await ctx.newPage()
-  p.on('console', (m) => /p2p|error/i.test(m.text()) && console.log(`  [${name}] ${m.type()}: ${m.text().slice(0, 200)}`))
-  await p.goto(BASE)
+  p.on('console', (m) => /p2p|error/i.test(m.text()) && !/WebSocket connection/.test(m.text()) && console.log(`  [${name}] ${m.type()}: ${m.text().slice(0, 200)}`))
+  await p.goto(url) // open the invite link directly (a hash change on the same page isn't a new visit)
   await p.fill('#name', name)
   return p
 }
@@ -79,9 +79,7 @@ for (let attempt = 1; attempt <= 3; attempt++) {
   await host.waitForSelector('.tiles', { timeout: 30000 })
   const code = (await host.locator('.tile').allTextContents()).join('')
   console.log('  room', code)
-  const guest = await player('Gast')
-  await guest.goto(`${BASE}#${code}`)
-  await guest.fill('#name', 'Gast')
+  const guest = await player('Gast', `${BASE}#${code}`)
   await guest.getByRole('button', { name: 'Raum beitreten' }).click()
   const t0 = Date.now()
   const ok = await host

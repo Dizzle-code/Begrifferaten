@@ -8,4 +8,4 @@ export const APP_ID = 'begrifferaten-p2p-v1'
  * chance to find each other, so a few being down doesn't matter. All devices pick the
  * same servers (derived from APP_ID), so there's always overlap.
  */
-export const REDUNDANCY = { nostr: 10, torrent: 5, mqtt: 4 }
+export const REDUNDANCY = { nostr: 10, torrent: 3, mqtt: 4 }
