@@ -3,7 +3,7 @@
   import { backOut } from 'svelte/easing'
   import type { GameSession } from '../lib/net/session.svelte'
   import type { RevealEntry, Tier } from '../lib/game/types'
-  import { scoreRound, effectiveTier, isAccepted, tally, TIER_NAMES, TIER_POINTS, ACCEPTED_UNKNOWN_TIER } from '../lib/game/scoring'
+  import { scoreRound, effectiveTier, isAccepted, tally, TIER_NAMES, TIER_POINTS } from '../lib/game/scoring'
   import { votable } from '../lib/game/engine'
   import { clock } from '../lib/ui/clock.svelte'
   import { buzz, initials, sound } from '../lib/ui/util'
@@ -20,7 +20,7 @@
   const rank = (e: RevealEntry) =>
     e.status === 'none' || e.status === 'invalid' ? -1
     : e.status === 'generic' ? 0
-    : e.status === 'unknown' ? ACCEPTED_UNKNOWN_TIER + 0.5
+    : e.status === 'unknown' ? -0.5
     : e.tier + (e.cool ? 0.4 : 0)
   const order = $derived([...s.entries].sort((a, b) => rank(a) - rank(b) || a.playerId.localeCompare(b.playerId)))
 
@@ -63,11 +63,7 @@
       case 'generic': return 'Nur der Oberbegriff'
       case 'auto': return isAccepted(e) ? `${TIER_NAMES[e.tier as Tier]} · aus dem Wörterbuch – gilt, solange keiner widerspricht` : 'Von der Runde abgelehnt'
       case 'compound': return isAccepted(e) ? 'Eigene Wortschöpfung – gilt, solange keiner widerspricht' : 'Von der Runde abgelehnt'
-      case 'unknown': {
-        if (!isAccepted(e)) return 'Nicht im Lexikon – von der Runde abgelehnt'
-        if (s.players.length === 1) return 'Nicht im Lexikon – zählt trotzdem'
-        return 'Nicht im Lexikon – gilt, solange keiner widerspricht'
-      }
+      case 'unknown': return 'Nicht im Wörterbuch – zählt nicht'
       default:
         return [TIER_NAMES[e.tier as Tier], sc && sc.shared > 1 ? `${sc.shared}× genannt` : '']
           .filter(Boolean).join(' · ')

@@ -26,6 +26,7 @@
   let draft = $state('')
   let input: HTMLInputElement | undefined = $state()
   let lastTick = 0
+  let lastCall = false
   /** Submit check ("Meinst du …?", too generic, not a word) – never changes the answer silently. */
   let hint = $state<Check | null>(null)
 
@@ -38,6 +39,7 @@
     void taskKey
     draft = ''
     hint = null
+    lastCall = false
     if (matchMedia('(pointer: fine)').matches) queueMicrotask(() => input?.focus())
   })
 
@@ -48,16 +50,36 @@
       lastTick = secs
       sound.play('tick')
     }
-    // time is up: submit exactly what was typed, never a guess
-    if (left < 700 && left > 0 && draft.trim()) send(hint?.typed ?? draft.trim())
+    // time is up: submit exactly what was typed, never a guess – and only if it counts
+    if (left < 700 && left > 0 && draft.trim() && !lastCall) {
+      lastCall = true
+      const text = draft.trim()
+      if (counts(text)) send(text)
+    }
   })
+
+  /** Words that wouldn't count (unknown, typo, nonsense) can't be submitted at all. */
+  const blocking = (c: Check | null) => !!c && (c.kind === 'unknown' || c.kind === 'typo' || c.kind === 'invalid')
+
+  function counts(text: string): boolean {
+    const def = PROMPT_BY_ID.get(prompt.id)
+    return !def || !blocking(check(def, text))
+  }
+
+  let nudge = $state(0)
 
   function submit() {
     const text = draft.trim()
     if (!text || submitted) return
     const def = PROMPT_BY_ID.get(prompt.id)
     const found = def ? check(def, text) : null
-    // second press with the same text = "submit as it is"
+    if (blocking(found)) {
+      hint = found
+      nudge++ // shake the hint again if the same word is pressed twice
+      buzz([8, 40, 8])
+      return
+    }
+    // a hint that still allows submitting (English, umbrella term): second press = submit as it is
     if (found && hint?.typed !== text) {
       hint = found
       buzz(8)
@@ -110,17 +132,22 @@
 
   <div class="dock">
   {#if hint && !submitted}
-    <div class="toast" role="alertdialog" aria-labelledby="mt" transition:fly={{ y: 16, duration: 260, easing: backOut }}>
+    {#key nudge}
+    <div class="toast" class:shake={nudge > 0} role="alertdialog" aria-labelledby="mt" in:fly={{ y: 16, duration: 260, easing: backOut }}>
       {#if hint.kind === 'translate' || hint.kind === 'typo'}
         {@const label = hint.label}
         <p id="mt">Meinst du <b>{label}</b>?</p>
         <div class="t-act">
           <button class="btn small" type="button" onclick={() => send(label)}>Ja, {label}</button>
-          <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>Nein, so abgeben</button>
+          {#if hint.kind === 'translate'}
+            <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>Nein, so abgeben</button>
+          {:else}
+            <button class="btn ghost small" type="button" onclick={rethink}>Anderes Wort</button>
+          {/if}
         </div>
         <p class="t-note mute">
           {#if hint.kind === 'translate'}„{hint.typed}" ist Englisch – zählt auch so, auf Deutsch heißt es {label}.
-          {:else}„{hint.typed}" steht nicht im Lexikon – zählt, solange die Runde nicht widerspricht.{/if}
+          {:else}„{hint.typed}" steht nicht im Wörterbuch und würde nicht zählen.{/if}
         </p>
       {:else if hint.kind === 'generic'}
         <p id="mt"><b>{hint.typed}</b> ist nur der Oberbegriff.</p>
@@ -129,15 +156,21 @@
           <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>So abgeben</button>
         </div>
         <p class="t-note mute">Bringt nur {GENERIC_POINTS} Punkte – eine genaue, seltene Antwort bis zu {TIER_POINTS[5]}.</p>
+      {:else if hint.kind === 'unknown'}
+        <p id="mt"><b>{hint.typed}</b> kennt das Wörterbuch nicht.</p>
+        <div class="t-act">
+          <button class="btn small" type="button" onclick={rethink}>Anderes Wort</button>
+        </div>
+        <p class="t-note mute">Nur Begriffe aus dem Wörterbuch zählen – versuch's mit einem anderen.</p>
       {:else}
         <p id="mt"><b>{hint.typed}</b> sieht nicht nach einem Wort aus.</p>
         <div class="t-act">
           <button class="btn small" type="button" onclick={rethink}>Ändern</button>
-          <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>Trotzdem abgeben</button>
         </div>
-        <p class="t-note mute">So zählt die Antwort keine Punkte.</p>
+        <p class="t-note mute">So würde die Antwort nicht zählen.</p>
       {/if}
     </div>
+    {/key}
   {/if}
   <form class="answer" onsubmit={(e) => { e.preventDefault(); submit() }}>
     {#if submitted}
@@ -191,6 +224,9 @@
     box-shadow: 0 10px 30px rgb(13 15 31 / 0.25);
   }
   .toast p { font-size: 17px; }
+  .toast.shake { animation: shake 0.32s ease-in-out; }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  @media (prefers-reduced-motion: reduce) { .toast.shake { animation: none; } }
   .toast b { font-family: var(--display); color: var(--gold); }
   .t-act { display: flex; flex-wrap: wrap; gap: 8px; }
   .t-act .btn.ghost { color: var(--bg); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--bg) 40%, transparent); }

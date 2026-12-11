@@ -108,9 +108,9 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
     const e = lookup(prompt, k)
     if (e) return result('exact', e.def, { translated: true })
   }
-  // 4) almost a lexicon word (typo kept on purpose): never auto-accept, the room votes
-  if (nearest(prompt, n)) return { kind: 'unknown', key: n, label: capitalise(raw), tier: 0, cool: false }
-  // 5) compound: "<modifier><known answer>" or "<modifier><umbrella term>"
+  // 4) one letter off a lexicon word: a typo ("Schribtisch"), even if it ends like a known word
+  if (nearest(prompt, n, 1)) return { kind: 'unknown', key: n, label: capitalise(raw), tier: 0, cool: false }
+  // 5) compound of a known answer: "<modifier><answer>" ("Kürbiskern|vollkornbrot")
   if (n.length >= 6) {
     for (const e of idx) {
       if (e.key.length >= 4 && n.length - e.key.length >= 3 && n.endsWith(e.key)) {
@@ -118,6 +118,11 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
         return { kind: 'compound', key: n, label: capitalise(raw), tier, cool: false }
       }
     }
+  }
+  // 6) almost a lexicon word: a typo, never accepted as it is ("Sauestoff" isn't a kind of "Stoff")
+  if (nearest(prompt, n)) return { kind: 'unknown', key: n, label: capitalise(raw), tier: 0, cool: false }
+  // 7) compound of the umbrella term: "<modifier><umbrella term>"
+  if (n.length >= 6) {
     for (const h of heads) {
       if (h.length >= 3 && n.length - h.length >= 3 && n.endsWith(h)) {
         return { kind: 'compound', key: n, label: capitalise(raw), tier: 3, cool: false }
@@ -147,8 +152,10 @@ export type Check =
   | { kind: 'generic'; typed: string }
   /** Doesn't look like a word at all. */
   | { kind: 'invalid'; typed: string }
+  /** Not in the dictionary and nothing similar: wouldn't count, so it can't be submitted. */
+  | { kind: 'unknown'; typed: string }
 
-/** Run on submit: translate? typo? too generic? nonsense? null = fine as it is. */
+/** Run on submit: translate? typo? too generic? nonsense? unknown? null = fine as it is. */
 export function check(prompt: PromptDef, raw: string): Check | null {
   const typed = raw.trim()
   const m = matchAnswer(prompt, typed)
@@ -158,7 +165,7 @@ export function check(prompt: PromptDef, raw: string): Check | null {
   if (m.kind === 'generic') return { kind: 'generic', typed }
   if (m.kind === 'unknown') {
     const near = nearest(prompt, normalize(typed))
-    if (near) return { kind: 'typo', label: near.def.label, typed }
+    return near ? { kind: 'typo', label: near.def.label, typed } : { kind: 'unknown', typed }
   }
   return null
 }
@@ -178,8 +185,8 @@ export function translate(prompt: PromptDef, raw: string): string | null {
 }
 
 /** Closest lexicon entry within the typo tolerance for this word length. */
-function nearest(prompt: PromptDef, n: string): Indexed | undefined {
-  const tol = tolerance(n.length)
+function nearest(prompt: PromptDef, n: string, max = Infinity): Indexed | undefined {
+  const tol = Math.min(max, tolerance(n.length))
   if (tol === 0) return undefined
   let best: Indexed | undefined
   let bestD = tol + 1

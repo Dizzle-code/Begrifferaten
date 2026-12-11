@@ -116,7 +116,7 @@ export function adoptState(pub: PublicState, newHostId: string, now: number): Ho
 
 /** Entries the room can vote on. */
 export const votable = (e: RevealEntry) =>
-  e.status === 'unknown' || e.status === 'compound' || e.status === 'auto'
+  e.status === 'compound' || e.status === 'auto'
 
 const connected = (p: PublicState) => p.players.filter((x) => x.connected)
 const player = (p: PublicState, id: string) => p.players.find((x) => x.id === id)

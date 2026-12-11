@@ -65,19 +65,35 @@ async function answerAll(words) {
   }
 }
 async function waitPhase(p, sel, t = 15000) { await p.waitForSelector(sel, { timeout: t }) }
+/** A curated answer of the current task (unknown words can't be submitted). */
+const anAnswer = (p, i = 0) => p.evaluate((i) => {
+  const s = window.__bg.session().state
+  const a = window.__bg.answers(s.prompt.id).filter((x) => !x.auto)
+  return a[(i * 7) % a.length].label
+}, i)
 
-// Round 1: common vs. rare vs. unknown word
+// Round 1: common vs. rare word vs. an unlisted compound (the room can veto it)
 const words = await host.evaluate(() => {
   const s = window.__bg.session().state
   const a = window.__bg.answers(s.prompt.id)
-  return [a.find((x) => x.tier === 1).label, a.find((x) => x.tier === 5).label, 'Quatschwort']
+  const common = a.find((x) => x.tier === 1).label
+  return [common, a.find((x) => x.tier === 5).label, 'Quatsch' + common.toLowerCase()]
 })
 log('answers', words.join(' / '))
 // Regression: a half-typed answer must survive state syncs (heartbeats, other players answering).
 await host.waitForSelector('#ans')
 await host.locator('#ans').pressSequentially('Halb', { delay: 40 })
 await cleo.waitForSelector('#ans')
+// an unknown word can't be submitted at all
+await cleo.fill('#ans', 'Xylofonwurstquark'); await cleo.keyboard.press('Enter')
+await cleo.waitForSelector('.toast', { timeout: 3000 }).catch(() => fail('no hint for an unknown word'))
+const unknownMsg = await cleo.locator('.toast #mt').textContent()
+log(`unknown word → "${unknownMsg.trim()}"`)
+await cleo.keyboard.press('Enter') // pressing again doesn't submit it either
+await cleo.waitForTimeout(400)
+if (await cleo.locator('.locked').count()) fail('unknown word was submitted')
 await cleo.fill('#ans', words[2]); await cleo.keyboard.press('Enter')
+await cleo.waitForSelector('.locked', { timeout: 3000 }).catch(() => fail(`compound "${words[2]}" was not accepted`))
 await host.waitForTimeout(3500) // > one heartbeat
 const kept = await host.inputValue('#ans')
 log(`typed text after 3.5 s of syncs: "${kept}"`)
@@ -87,7 +103,7 @@ await answerAll(words)
 for (const p of players) await waitPhase(p, '.rv')
 log('reveal reached on all 3')
 await host.waitForTimeout(3500)
-// Bob votes on Cleo's unknown word if there is one
+// Bob vetoes Cleo's made-up compound
 const voteBtn = bob.getByRole('button', { name: /^Gilt nicht/ })
 if (await voteBtn.count()) { await voteBtn.first().click(); log('bob voted') }
 const spark = host.getByRole('button', { name: 'Geistesblitz vergeben' })
@@ -107,12 +123,12 @@ if (scoresHost.join() !== scoresBob.join()) fail('scores differ between devices'
 const byName = await host.evaluate(() => Object.fromEntries(window.__bg.session().state.players.map((p) => [p.name, p.score])))
 log('scores', JSON.stringify(byName))
 if (!(byName.Bob > byName.Hanna && byName.Hanna > 0)) fail('rare word should beat common word')
-if (byName.Cleo !== 0) fail('vetoed unknown word should score 0')
+if (byName.Cleo !== 0) fail('vetoed compound should score 0')
 for (const p of players) await p.getByRole('button', { name: /Nächste Aufgabe/ }).click()
 
 // Round 2: host leaves mid-question → Bob (earliest joiner) must take over
 for (const p of players) await p.waitForSelector('#ans', { timeout: 10000 })
-await bob.fill('#ans', 'Test'); await bob.keyboard.press('Enter')
+await bob.fill('#ans', await anAnswer(bob, 1)); await bob.keyboard.press('Enter')
 log('closing host tab mid-question')
 await host.close()
 players.splice(0, 1)
@@ -121,9 +137,9 @@ const t0 = Date.now()
 // after takeover the question restarts, so Bob can answer again
 await bob.waitForSelector('#ans', { timeout: 20000 })
 log(`takeover after ${((Date.now() - t0) / 1000).toFixed(1)} s`)
-await bob.fill('#ans', 'Igel'); await bob.keyboard.press('Enter')
+await bob.fill('#ans', await anAnswer(bob, 2)); await bob.keyboard.press('Enter')
 await cleo.waitForSelector('#ans', { timeout: 10000 })
-await cleo.fill('#ans', 'Schnabeltier'); await cleo.keyboard.press('Enter')
+await cleo.fill('#ans', await anAnswer(cleo, 3)); await cleo.keyboard.press('Enter')
 for (const p of players) await waitPhase(p, '.rv')
 log('round 2 resolved by new host')
 await shot(bob, '06-reveal-after-takeover')
@@ -145,8 +161,9 @@ for (let r = 0; r < 4; r++) {
   if (await bob.locator('.fin').count()) break
   await bob.waitForSelector('#ans, .fin', { timeout: 10000 })
   if (await bob.locator('.fin').count()) break
-  await bob.fill('#ans', 'Rose'); await bob.keyboard.press('Enter')
-  await cleo.fill('#ans', 'Edelweiß'); await cleo.keyboard.press('Enter')
+  await bob.fill('#ans', await anAnswer(bob, 4 + r)); await bob.keyboard.press('Enter')
+  await cleo.waitForSelector('#ans')
+  await cleo.fill('#ans', await anAnswer(cleo, 5 + r)); await cleo.keyboard.press('Enter')
   for (const p of players) await waitPhase(p, '.rv')
 }
 await bob.waitForSelector('.fin', { timeout: 20000 }).catch(() => fail('no final screen'))
@@ -176,7 +193,11 @@ log('final:', (await bob.locator('.hero h1').textContent())?.trim())
   log(`back in game after ${((Date.now() - t1) / 1000).toFixed(1)} s`, JSON.stringify(va), JSON.stringify(vb))
   if (va.hostId !== vb.hostId || va.host === vb.host || va.n !== 2 || vb.n !== 2) fail('reload: devices disagree about the host')
   // the game still advances
-  for (const p of [a, b]) { await p.fill('#ans', 'Apfel').catch(() => {}); await p.keyboard.press('Enter') }
+  for (const p of [a, b]) {
+    if (!(await p.locator('#ans').count())) continue
+    await p.fill('#ans', await anAnswer(p, p === a ? 1 : 2))
+    await p.keyboard.press('Enter')
+  }
   await a.waitForSelector('.rv', { timeout: 30000 }).catch(() => fail('reload: round did not resolve'))
   log('round after reload resolved')
 }
@@ -202,15 +223,24 @@ log('final:', (await bob.locator('.hero h1').textContent())?.trim())
     log(`typed "${typo}" → toast "Meinst du ${toast}?"`)
     if (toast !== label) fail(`suggested "${toast}" instead of "${label}"`)
     if (await p.locator('.locked').count()) fail('answer was submitted before confirming')
-    await p.getByRole('button', { name: accept ? /^Ja,/ : /^Nein/ }).click()
+    if (accept) {
+      await p.getByRole('button', { name: /^Ja,/ }).click()
+    } else {
+      // "Anderes Wort": the typo can't be submitted, the player fixes it
+      await p.getByRole('button', { name: 'Anderes Wort' }).click()
+      await p.keyboard.press('Enter')
+      await p.waitForTimeout(300)
+      if (await p.locator('.locked').count()) fail('typo was submitted')
+      await p.fill('#ans', label)
+      await p.keyboard.press('Enter')
+    }
     // solo: the round resolves as soon as the only player has answered
     await p.waitForSelector('.rv', { timeout: 10000 })
     await p.waitForTimeout(1200)
     const sent = (await p.locator('.card .word').first().textContent())?.trim()
-    if (sent !== (accept ? label : typo)) fail(`submitted "${sent}"`)
+    if (sent !== label) fail(`submitted "${sent}"`)
     const status = await p.locator('.card .st').first().textContent()
-    log(`${accept ? 'accepted' : 'kept'} → "${sent}": ${status.trim()}`)
-    if (!accept && !status.includes('Nicht im Lexikon')) fail('kept typo must stay unknown')
+    log(`${accept ? 'accepted' : 'fixed by hand'} → "${sent}": ${status.trim()}`)
   }
   await typoRound(true)
   await shot(p, '08-typo-reveal')

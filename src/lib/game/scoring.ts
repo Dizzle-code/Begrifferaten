@@ -12,7 +12,6 @@ export const TIER_NAMES: Record<Tier, string> = {
 /** The umbrella term ("Brot") is valid, but barely worth it. */
 export const GENERIC_POINTS = 3
 /** Answers the room accepts although they are not in the lexicon count as "rar". */
-export const ACCEPTED_UNKNOWN_TIER: Tier = 4
 export const COOL_BONUS = 20
 export const SPARK_POINTS = 10
 export const SPARK_MAX = 30
@@ -41,14 +40,13 @@ export function isAccepted(e: RevealEntry): boolean {
     case 'generic':
     case 'valid':
       return true
-    // Not (or not hand-) verified: counts unless the room objects by majority.
-    // Nothing is blocked just because the dictionary doesn't know it.
+    // From the open-data dictionary or an unlisted compound: counts unless the room objects
     case 'auto':
-    case 'compound':
-    case 'unknown': {
+    case 'compound': {
       const { yes, no } = tally(e)
       return no <= yes
     }
+    // Unknown words can't be submitted (only by running out of time): they never count
     default:
       return false
   }
@@ -56,7 +54,6 @@ export function isAccepted(e: RevealEntry): boolean {
 
 export function effectiveTier(e: RevealEntry): Tier | 0 {
   if (!isAccepted(e) || e.status === 'generic') return 0
-  if (e.status === 'unknown') return ACCEPTED_UNKNOWN_TIER
   return e.tier
 }
 
