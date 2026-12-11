@@ -8,3 +8,4 @@ android/.gradle
 ios/App/Pods
 test-results
 apk
+__pycache__/
