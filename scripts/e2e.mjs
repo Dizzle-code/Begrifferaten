@@ -302,6 +302,41 @@ log('final:', (await bob.locator('.hero h1').textContent())?.trim())
   }
 }
 
+// Scenario 4 (solo): "Freie Antworten" lets words outside the dictionary through
+{
+  const p = await open('Uli', 5)
+  await p.getByRole('button', { name: 'Allein üben' }).click()
+  const sw = p.getByRole('switch', { name: /Freie Antworten/ })
+  if ((await sw.getAttribute('aria-checked')) !== 'false') fail('free answers should be off by default')
+  await sw.click()
+  await p.waitForFunction(() => window.__bg.session().state.settings.free === true, null, { timeout: 5000 })
+    .catch(() => fail('toggle did not switch free answers on'))
+  await shot(p, '13-free-toggle')
+  await p.getByRole('button', { name: /Los geht/ }).click()
+  await p.waitForSelector('#ans')
+  await p.fill('#ans', 'Xylofonwurstquark')
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('.toast', { timeout: 3000 }).catch(() => fail('no hint for an unknown free answer'))
+  if (await p.locator('.locked').count()) fail('free answer submitted without the hint')
+  await shot(p, '14-free-hint')
+  await p.getByRole('button', { name: 'Trotzdem abgeben' }).click()
+  await p.waitForSelector('.rv', { timeout: 10000 })
+  await p.waitForTimeout(1200)
+  const status = (await p.locator('.card .st').first().textContent()).trim()
+  log(`free answer → ${status}`)
+  if (!status.startsWith('Freie Antwort')) fail(`free answer status: ${status}`)
+  // nonsense is still refused
+  await p.getByRole('button', { name: /^Weiter/ }).click()
+  await p.getByRole('button', { name: /Nächste Aufgabe/ }).click()
+  await p.waitForSelector('#ans')
+  await p.fill('#ans', '12345')
+  await p.keyboard.press('Enter')
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(400)
+  if (await p.locator('.locked').count()) fail('nonsense was accepted in free mode')
+  log('nonsense still refused with free answers on')
+}
+
 if (errors.length) fail('console errors:\n' + errors.join('\n'))
 await browser.close()
 server.kill()

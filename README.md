@@ -33,13 +33,15 @@ Jede Runde gibt es eine Aufgabe, z. B. **„Nenne ein Brot."** Wer nur „Brot" 
 - **gar kein Wort** ist („xqzt").
 
 Bei englischen Wörtern und Oberbegriffen entscheidet der Spieler („Ja" oder „So abgeben"), beides zählt.
-Wörter, die nicht zählen würden, werden nicht angenommen:
-
 Zusammensetzungen, die auf einen bekannten Begriff enden („Kürbiskern-Vollkornbrot"), gelten als eigene
 Wortschöpfung (mind. „Selten"), solange die Mehrheit nicht widerspricht. **Wörter, die nicht im Wörterbuch stehen,
 lassen sich gar nicht erst abgeben** („Kennt das Wörterbuch nicht – versuch ein anderes Wort"); dasselbe gilt für
 Tippfehler (nur „Ja, *Vorschlag*" oder selbst korrigieren) und Nicht-Wörter. Auch wenn die Zeit abläuft, wird nur
-abgegeben, was zählt. Eigene Antworten kann man weder bewerten noch mit Geistesblitzen versehen.
+abgegeben, was zählt.
+
+**Freie Antworten** (Schalter in den Spielregeln der Lobby, standardmäßig aus): Ist er an, darf man auch Wörter
+abgeben, die nicht im Wörterbuch stehen – nach einem Hinweis („Trotzdem abgeben"). Sie gelten als „Selten", solange
+die Mehrheit nicht widerspricht. Nicht-Wörter bleiben gesperrt. Eigene Antworten kann man weder bewerten noch mit Geistesblitzen versehen.
 
 **Wörterbuch.** Kern ist das handkuratierte Lexikon (`src/lib/data/lexikon-*.ts`): 36 Aufgaben aus 9 Themen mit über
 4.000 eingestuften Begriffen, als einfache Textliste leicht erweiterbar:

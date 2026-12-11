@@ -11,7 +11,8 @@ export const TIER_NAMES: Record<Tier, string> = {
 }
 /** The umbrella term ("Brot") is valid, but barely worth it. */
 export const GENERIC_POINTS = 3
-/** Answers the room accepts although they are not in the lexicon count as "rar". */
+/** Free answers (not in the dictionary, allowed by the room's settings) count as "selten". */
+export const FREE_TIER: Tier = 3
 export const COOL_BONUS = 20
 export const SPARK_POINTS = 10
 export const SPARK_MAX = 30
@@ -42,11 +43,13 @@ export function isAccepted(e: RevealEntry): boolean {
       return true
     // From the open-data dictionary or an unlisted compound: counts unless the room objects
     case 'auto':
-    case 'compound': {
+    case 'compound':
+    // Not in the dictionary, but the room plays with "Freie Antworten"
+    case 'free': {
       const { yes, no } = tally(e)
       return no <= yes
     }
-    // Unknown words can't be submitted (only by running out of time): they never count
+    // Unknown words can't be submitted without "Freie Antworten": they never count
     default:
       return false
   }

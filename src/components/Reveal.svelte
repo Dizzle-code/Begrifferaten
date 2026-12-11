@@ -63,6 +63,7 @@
       case 'generic': return 'Nur der Oberbegriff'
       case 'auto': return isAccepted(e) ? `${TIER_NAMES[e.tier as Tier]} · aus dem Wörterbuch – gilt, solange keiner widerspricht` : 'Von der Runde abgelehnt'
       case 'compound': return isAccepted(e) ? 'Eigene Wortschöpfung – gilt, solange keiner widerspricht' : 'Von der Runde abgelehnt'
+      case 'free': return isAccepted(e) ? 'Freie Antwort – gilt, solange keiner widerspricht' : 'Von der Runde abgelehnt'
       case 'unknown': return 'Nicht im Wörterbuch – zählt nicht'
       default:
         return [TIER_NAMES[e.tier as Tier], sc && sc.shared > 1 ? `${sc.shared}× genannt` : '']

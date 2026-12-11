@@ -13,7 +13,7 @@ import type {
   Settings
 } from './types'
 import { matchAnswer } from './match'
-import { scoreRound } from './scoring'
+import { FREE_TIER, scoreRound } from './scoring'
 import { PROMPTS, PROMPT_BY_ID } from '../data'
 
 export const MAX_PLAYERS = 12
@@ -22,7 +22,8 @@ export const SCORES_MS = 10_000
 export const DEFAULT_SETTINGS: Settings = {
   rounds: 8,
   seconds: 40,
-  cats: ['essen', 'tiere', 'natur', 'alltag', 'berufe', 'sport', 'welt', 'kultur', 'wissen']
+  cats: ['essen', 'tiere', 'natur', 'alltag', 'berufe', 'sport', 'welt', 'kultur', 'wissen'],
+  free: false
 }
 
 export interface HostState {
@@ -51,7 +52,8 @@ export function sanitizeSettings(s: Partial<Settings> | undefined): Settings {
   return {
     rounds: clamp(Math.round(Number(s?.rounds) || DEFAULT_SETTINGS.rounds), 3, 15),
     seconds: clamp(Math.round(Number(s?.seconds) || DEFAULT_SETTINGS.seconds), 15, 120),
-    cats: cats.length ? cats : [...DEFAULT_SETTINGS.cats]
+    cats: cats.length ? cats : [...DEFAULT_SETTINGS.cats],
+    free: s?.free === true
   }
 }
 
@@ -116,7 +118,7 @@ export function adoptState(pub: PublicState, newHostId: string, now: number): Ho
 
 /** Entries the room can vote on. */
 export const votable = (e: RevealEntry) =>
-  e.status === 'compound' || e.status === 'auto'
+  e.status === 'compound' || e.status === 'auto' || e.status === 'free'
 
 const connected = (p: PublicState) => p.players.filter((x) => x.connected)
 const player = (p: PublicState, id: string) => p.players.find((x) => x.id === id)
@@ -185,16 +187,18 @@ function endQuestion(hs: HostState, now: number) {
       continue
     }
     const m = matchAnswer(def, a.text)
+    const free = m.kind === 'unknown' && p.settings.free
     const status =
       m.kind === 'exact' ? (m.auto ? 'auto' : 'valid')
       : m.kind === 'invalid' ? 'invalid'
+      : free ? 'free'
       : m.kind
     entries.push({
       playerId: pl.id,
       text: a.text,
       label: m.label,
       key: status === 'invalid' ? '-' + pl.id : m.key,
-      tier: m.tier,
+      tier: free ? FREE_TIER : m.tier,
       cool: m.cool,
       status,
       left: a.left,

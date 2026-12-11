@@ -124,6 +124,15 @@
         {/each}
       </div>
     </div>
+    <button class="toggle" role="switch" aria-checked={s.settings.free} disabled={!host} onclick={() => update({ free: !s.settings.free })}>
+      <span class="tg-text">
+        <span class="label">Freie Antworten</span>
+        <span class="tg-sub mute">{s.settings.free
+          ? 'Auch Wörter, die nicht im Wörterbuch stehen, dürfen abgegeben werden – die Runde stimmt ab.'
+          : 'Nur Begriffe aus dem Wörterbuch werden angenommen.'}</span>
+      </span>
+      <span class="knob" aria-hidden="true"><i></i></span>
+    </button>
   </section>
 
   <div class="go">
@@ -163,7 +172,26 @@
   .settings { display: grid; gap: 16px; }
   .grp .label { margin-bottom: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .seg button:disabled, .chip:disabled { cursor: default; }
+  .seg button:disabled, .chip:disabled, .toggle:disabled { cursor: default; }
+  .toggle {
+    display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+    border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: pointer;
+  }
+  .tg-text { flex: 1; display: grid; gap: 4px; }
+  .tg-text .label { margin: 0; }
+  .tg-sub { font-size: 14px; line-height: 1.35; }
+  .knob {
+    flex: none; width: 52px; height: 32px; border-radius: 999px; background: var(--panel2);
+    box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.08); position: relative; transition: background 0.2s;
+  }
+  .knob i {
+    position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.6, 1);
+  }
+  .toggle[aria-checked='true'] .knob { background: var(--ok); }
+  .toggle[aria-checked='true'] .knob i { transform: translateX(20px); }
+  .toggle:disabled .knob { opacity: 0.6; }
+  .toggle:focus-visible .knob { outline: 3px solid var(--gold); outline-offset: 2px; }
   .go { position: sticky; bottom: 0; padding: 12px 0 calc(4px + var(--safe-b)); background: linear-gradient(to top, var(--bg) 70%, transparent); margin-top: auto; }
   .big { min-height: 60px; font-size: 18px; }
   .wait { text-align: center; color: var(--mute); font-weight: 600; display: flex; gap: 10px; justify-content: center; align-items: center; min-height: 60px; }

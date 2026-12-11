@@ -165,7 +165,43 @@ describe('engine', () => {
   it('only the host may start or change settings', () => {
     const { hs } = game()
     expect(apply(hs, { t: 'start', id: 'b' }, { now: 2000 })).toBe(false)
-    expect(apply(hs, { t: 'settings', id: 'b', settings: { rounds: 5, seconds: 20, cats: ['tiere'] } }, { now: 2000 })).toBe(false)
+    expect(apply(hs, { t: 'settings', id: 'b', settings: { rounds: 5, seconds: 20, cats: ['tiere'], free: true } }, { now: 2000 })).toBe(false)
+  })
+
+  it('"Freie Antworten" is off by default and lets unknown words go to a vote when on', () => {
+    const play = (free: boolean) => {
+      const hs = createLobby('ABCDE', host, 1000, { rounds: 3, seconds: 30, cats: ['essen'], free })
+      apply(hs, { t: 'hello', ...bob }, { now: 1500 })
+      apply(hs, { t: 'start', id: 'h' }, { now: 2000 })
+      hs.pub.prompt = { ...hs.pub.prompt!, id: 'brot' }
+      apply(hs, { t: 'answer', id: 'h', round: 1, text: 'Quatschwort' }, { now: 3000 })
+      apply(hs, { t: 'answer', id: 'b', round: 1, text: 'Pumpernickel' }, { now: 3000 })
+      return hs
+    }
+    expect(createLobby('ABCDE', host, 0).pub.settings.free).toBe(false)
+    const off = play(false)
+    expect(off.pub.entries.find((x) => x.playerId === 'h')!.status).toBe('unknown')
+    expect(scoreRound(off.pub.entries)[0].total).toBe(0)
+
+    const on = play(true)
+    const e = on.pub.entries.find((x) => x.playerId === 'h')!
+    expect(e.status).toBe('free')
+    expect(e.tier).toBe(3)
+    expect(scoreRound(on.pub.entries)[0].accepted).toBe(true)
+    // Bob can vote it down
+    expect(apply(on, { t: 'vote', id: 'b', round: 1, target: 'h', accept: false }, { now: 4000 })).toBe(true)
+    expect(scoreRound(on.pub.entries)[0].accepted).toBe(false)
+    // nonsense stays nonsense
+    expect(on.pub.entries.find((x) => x.playerId === 'b')!.status).not.toBe('free')
+  })
+
+  it('only the host may toggle "Freie Antworten"', () => {
+    const { hs } = game()
+    expect(apply(hs, { t: 'settings', id: 'h', settings: { ...hs.pub.settings, free: true } }, { now: 2000 })).toBe(true)
+    expect(hs.pub.settings.free).toBe(true)
+    // anything but true is off
+    apply(hs, { t: 'settings', id: 'h', settings: { ...hs.pub.settings, free: 'yes' as unknown as boolean } }, { now: 2100 })
+    expect(hs.pub.settings.free).toBe(false)
   })
 
   it('does not wait for disconnected players', () => {
@@ -204,7 +240,7 @@ describe('engine', () => {
   })
 
   it('spreads prompts over categories and avoids recent ones', () => {
-    const q = pickQueue({ rounds: 9, seconds: 30, cats: ['essen', 'tiere', 'welt'] }, ['brot'], Math.random)
+    const q = pickQueue({ rounds: 9, seconds: 30, cats: ['essen', 'tiere', 'welt'], free: false }, ['brot'], Math.random)
     expect(q).toHaveLength(9)
     expect(q).not.toContain('brot')
     expect(new Set(q).size).toBe(9)

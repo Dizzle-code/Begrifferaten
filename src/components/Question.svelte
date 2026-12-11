@@ -58,8 +58,11 @@
     }
   })
 
+  /** "Freie Antworten": words outside the dictionary may be submitted, the room votes on them. */
+  const free = $derived(s.settings.free)
   /** Words that wouldn't count (unknown, typo, nonsense) can't be submitted at all. */
-  const blocking = (c: Check | null) => !!c && (c.kind === 'unknown' || c.kind === 'typo' || c.kind === 'invalid')
+  const blocking = (c: Check | null) =>
+    !!c && (c.kind === 'invalid' || (!free && (c.kind === 'unknown' || c.kind === 'typo')))
 
   function counts(text: string): boolean {
     const def = PROMPT_BY_ID.get(prompt.id)
@@ -79,7 +82,7 @@
       buzz([8, 40, 8])
       return
     }
-    // a hint that still allows submitting (English, umbrella term): second press = submit as it is
+    // a hint that still allows submitting (English, umbrella term, free answer): second press = submit as it is
     if (found && hint?.typed !== text) {
       hint = found
       buzz(8)
@@ -139,7 +142,7 @@
         <p id="mt">Meinst du <b>{label}</b>?</p>
         <div class="t-act">
           <button class="btn small" type="button" onclick={() => send(label)}>Ja, {label}</button>
-          {#if hint.kind === 'translate'}
+          {#if hint.kind === 'translate' || free}
             <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>Nein, so abgeben</button>
           {:else}
             <button class="btn ghost small" type="button" onclick={rethink}>Anderes Wort</button>
@@ -147,6 +150,7 @@
         </div>
         <p class="t-note mute">
           {#if hint.kind === 'translate'}„{hint.typed}" ist Englisch – zählt auch so, auf Deutsch heißt es {label}.
+          {:else if free}„{hint.typed}" steht nicht im Wörterbuch – so abgegeben entscheidet die Runde, ob es zählt.
           {:else}„{hint.typed}" steht nicht im Wörterbuch und würde nicht zählen.{/if}
         </p>
       {:else if hint.kind === 'generic'}
@@ -156,12 +160,19 @@
           <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>So abgeben</button>
         </div>
         <p class="t-note mute">Bringt nur {GENERIC_POINTS} Punkte – eine genaue, seltene Antwort bis zu {TIER_POINTS[5]}.</p>
+      {:else if hint.kind === 'unknown' && free}
+        <p id="mt"><b>{hint.typed}</b> kennt das Wörterbuch nicht.</p>
+        <div class="t-act">
+          <button class="btn small" type="button" onclick={() => send(hint!.typed)}>Trotzdem abgeben</button>
+          <button class="btn ghost small" type="button" onclick={rethink}>Anderes Wort</button>
+        </div>
+        <p class="t-note mute">Freie Antworten sind an: Die Runde stimmt ab. Gilt sie, zählt sie als „selten".</p>
       {:else if hint.kind === 'unknown'}
         <p id="mt"><b>{hint.typed}</b> kennt das Wörterbuch nicht.</p>
         <div class="t-act">
           <button class="btn small" type="button" onclick={rethink}>Anderes Wort</button>
         </div>
-        <p class="t-note mute">Nur Begriffe aus dem Wörterbuch zählen – versuch's mit einem anderen.</p>
+        <p class="t-note mute">Nur Begriffe aus dem Wörterbuch zählen – versuch's mit einem anderen. Der Gastgeber kann „Freie Antworten" einschalten.</p>
       {:else}
         <p id="mt"><b>{hint.typed}</b> sieht nicht nach einem Wort aus.</p>
         <div class="t-act">

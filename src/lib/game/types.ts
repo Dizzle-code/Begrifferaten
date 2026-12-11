@@ -44,6 +44,8 @@ export interface Settings {
   rounds: number
   seconds: number
   cats: CategoryId[]
+  /** "Freie Antworten": words outside the dictionary may be submitted; the room decides. */
+  free: boolean
 }
 
 export interface Player {
@@ -66,11 +68,12 @@ export interface Player {
  * auto     – found in the extended dictionary (accepted unless vetoed)
  * generic  – the umbrella term itself
  * compound – unlisted compound of a known word (accepted unless vetoed)
- * unknown  – not in the lexicon, the room votes
+ * free     – not in the lexicon, but the room allows free answers (accepted unless vetoed)
+ * unknown  – not in the lexicon (never counts)
  * invalid  – nonsense / empty
  * none     – no answer given
  */
-export type EntryStatus = 'valid' | 'auto' | 'generic' | 'compound' | 'unknown' | 'invalid' | 'none'
+export type EntryStatus = 'valid' | 'auto' | 'generic' | 'compound' | 'free' | 'unknown' | 'invalid' | 'none'
 
 export interface RevealEntry {
   playerId: string
@@ -85,7 +88,7 @@ export interface RevealEntry {
   status: EntryStatus
   /** Fraction of the answer time that was left (0..1). */
   left: number
-  /** playerId -> accept? (for status "unknown", "compound" and "auto"). */
+  /** playerId -> accept? (for status "free", "compound" and "auto"). */
   votes: Record<string, boolean>
   /** playerIds awarding a "Geistesblitz". */
   sparks: string[]
@@ -100,7 +103,7 @@ export interface EntryScore {
   playerId: string
   total: number
   parts: ScorePart[]
-  /** Effective tier used for scoring (accepted unknown answers count as 4). */
+  /** Effective tier used for scoring (accepted free answers count as "selten"). */
   tier: Tier | 0
   shared: number
   accepted: boolean
