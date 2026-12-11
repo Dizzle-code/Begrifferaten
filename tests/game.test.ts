@@ -96,19 +96,23 @@ describe('scoring', () => {
     const s = scoreRound([entry('a', { key: 'k', tier: 3 }), entry('b', { key: 'k', tier: 3 })])
     expect(s[0].parts[0].pts).toBe(Math.round(TIER_POINTS[3] / 2))
   })
-  it('unknown answers need a majority, compounds survive unless vetoed', () => {
-    const u = entry('a', { status: 'unknown', tier: 0, votes: { b: true, c: false } })
+  it('unknown answers and compounds count unless the room vetoes them', () => {
+    const u = entry('a', { status: 'unknown', tier: 0, votes: {} })
+    expect(scoreRound([u])[0].total).toBeGreaterThan(0) // solo / nobody objects
+    u.votes = { b: false, c: false, d: true }
     expect(scoreRound([u])[0].total).toBe(0)
-    u.votes.d = true
-    expect(scoreRound([u])[0].total).toBeGreaterThan(0)
+    u.votes.e = true
+    expect(scoreRound([u])[0].total).toBeGreaterThan(0) // a tie keeps it
     const c = entry('a', { status: 'compound', tier: 3 })
     expect(scoreRound([c])[0].accepted).toBe(true)
     c.votes = { b: false }
     expect(scoreRound([c])[0].accepted).toBe(false)
   })
   it('authors cannot vote or spark for themselves', () => {
-    const u = entry('a', { status: 'unknown', tier: 0, votes: { a: true }, sparks: ['a'] })
+    const u = entry('a', { status: 'unknown', tier: 0, votes: { a: true, b: false }, sparks: ['a'] })
     expect(scoreRound([u])[0].total).toBe(0)
+    const v = entry('a', { status: 'unknown', tier: 0, votes: {}, sparks: ['a'] })
+    expect(scoreRound([v])[0].parts.some((x) => x.label.includes('Geistesblitz'))).toBe(false)
   })
   it('speed bonus never outweighs one rarity tier', () => {
     const fast = scoreRound([entry('a', { tier: 1, left: 1 })])[0].total

@@ -120,7 +120,7 @@
         </div>
         <p class="t-note mute">
           {#if hint.kind === 'translate'}„{hint.typed}" ist Englisch – zählt auch so, auf Deutsch heißt es {label}.
-          {:else}„{hint.typed}" steht nicht im Lexikon – die Runde stimmt dann darüber ab.{/if}
+          {:else}„{hint.typed}" steht nicht im Lexikon – zählt, solange die Runde nicht widerspricht.{/if}
         </p>
       {:else if hint.kind === 'generic'}
         <p id="mt"><b>{hint.typed}</b> ist nur der Oberbegriff.</p>

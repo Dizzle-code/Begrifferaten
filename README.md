@@ -36,7 +36,7 @@ Der Spieler entscheidet: „Ja" gibt den Vorschlag ab, „Nein"/„So abgeben" d
 Läuft die Zeit ab, wird immer der getippte Text abgegeben.
 Zusammensetzungen, die auf einen bekannten Begriff enden („Kürbiskern-Vollkornbrot"), gelten als eigene
 Wortschöpfung (mind. „Selten"), solange die Mehrheit nicht widerspricht. Begriffe, die nicht im Lexikon stehen,
-zählen als „Rar", wenn die Mehrheit zustimmt. Eigene Antworten kann man weder bewerten noch mit Geistesblitzen versehen.
+zählen als „Rar", solange die Mehrheit nicht widerspricht – nichts wird gesperrt, nur weil es im Wörterbuch fehlt. Eigene Antworten kann man weder bewerten noch mit Geistesblitzen versehen.
 
 **Wörterbuch.** Kern ist das handkuratierte Lexikon (`src/lib/data/lexikon-*.ts`): 36 Aufgaben aus 9 Themen mit über
 4.000 eingestuften Begriffen, als einfache Textliste leicht erweiterbar:

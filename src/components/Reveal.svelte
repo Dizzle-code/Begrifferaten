@@ -64,9 +64,9 @@
       case 'auto': return isAccepted(e) ? `${TIER_NAMES[e.tier as Tier]} · aus dem Wörterbuch – gilt, solange keiner widerspricht` : 'Von der Runde abgelehnt'
       case 'compound': return isAccepted(e) ? 'Eigene Wortschöpfung – gilt, solange keiner widerspricht' : 'Von der Runde abgelehnt'
       case 'unknown': {
-        if (isAccepted(e)) return 'Nicht im Lexikon – von der Runde anerkannt'
-        if (s.players.length === 1) return 'Nicht im Lexikon – zählt nur, wenn Mitspieler zustimmen'
-        return Object.keys(e.votes).length ? 'Nicht im Lexikon – bisher abgelehnt' : 'Nicht im Lexikon – gilt das?'
+        if (!isAccepted(e)) return 'Nicht im Lexikon – von der Runde abgelehnt'
+        if (s.players.length === 1) return 'Nicht im Lexikon – zählt trotzdem'
+        return 'Nicht im Lexikon – gilt, solange keiner widerspricht'
       }
       default:
         return [TIER_NAMES[e.tier as Tier], sc && sc.shared > 1 ? `${sc.shared}× genannt` : '']

@@ -1,0 +1,26 @@
+name: P2P check
+
+# Real-internet check: which public signalling servers answer, and do two separate
+# browsers really connect with the app as built? (Not possible in sandboxes without internet.)
+on:
+  push:
+    paths: ['src/lib/net/**', 'scripts/p2p-check.mjs', '.github/workflows/p2p.yml', 'package-lock.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  p2p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node scripts/p2p-check.mjs

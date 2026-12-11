@@ -41,14 +41,13 @@ export function isAccepted(e: RevealEntry): boolean {
     case 'generic':
     case 'valid':
       return true
+    // Not (or not hand-) verified: counts unless the room objects by majority.
+    // Nothing is blocked just because the dictionary doesn't know it.
     case 'auto':
-    case 'compound': {
-      const { yes, no } = tally(e)
-      return no <= yes // accepted unless the room objects by majority
-    }
+    case 'compound':
     case 'unknown': {
       const { yes, no } = tally(e)
-      return yes > no // needs a majority in favour
+      return no <= yes
     }
     default:
       return false

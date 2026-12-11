@@ -2,8 +2,8 @@
  * Minimal peer-to-peer transport abstraction.
  *
  * - TrysteroTransport: real WebRTC data channels. Signalling (finding each other)
- *   runs over two independent public networks at once (Nostr relays and
- *   BitTorrent trackers); once connected, game data flows directly between devices.
+ *   runs over three independent public networks at once (Nostr relays, BitTorrent
+ *   trackers, MQTT brokers); once connected, game data flows directly between devices.
  * - LocalTransport: BroadcastChannel between tabs of one browser (dev & tests).
  */
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json }
@@ -57,7 +57,8 @@ abstract class Base implements Transport {
   }
 }
 
-export const APP_ID = 'begrifferaten-p2p-v1'
+import { APP_ID, REDUNDANCY } from './relays.js'
+export { APP_ID }
 
 /* ------------------------------------------------------------------ */
 
@@ -97,14 +98,15 @@ export class TrysteroTransport extends Base {
       turnConfig: readTurnConfig()
     }
     const roomId = `raum-${code}`
-    const strategies: [string, () => Promise<{ joinRoom: (c: object, r: string) => unknown }>][] = [
-      ['n', () => import('trystero') as never],
-      ['t', () => import('@trystero-p2p/torrent') as never]
+    const strategies: [string, number, () => Promise<{ joinRoom: (c: object, r: string) => unknown }>][] = [
+      ['n', REDUNDANCY.nostr, () => import('trystero') as never],
+      ['t', REDUNDANCY.torrent, () => import('@trystero-p2p/torrent') as never],
+      ['q', REDUNDANCY.mqtt, () => import('@trystero-p2p/mqtt') as never]
     ]
     const results = await Promise.allSettled(
-      strategies.map(async ([tag, load]) => {
+      strategies.map(async ([tag, redundancy, load]) => {
         const mod = await load()
-        const room = mod.joinRoom(config, roomId) as TrysteroRoom
+        const room = mod.joinRoom({ ...config, relayConfig: { redundancy } }, roomId) as TrysteroRoom
         t.attach(tag, room)
       })
     )
