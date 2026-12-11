@@ -52,8 +52,9 @@ Vollkornbrot=1; Pumpernickel=3; Vinschgauer/Vinschger=5!
 ```
 
 Dazu kommen **Marken und neuere Begriffe** (`src/lib/data/marken.ts`: Fanta, Haribo, Porsche, Influencerin, Padel …)
-und ein **erweitertes Wörterbuch** (`src/lib/data/generated.json`) mit rund 34.000 weiteren Begriffen, darunter
-6.400 deutsche Orte, sowie 9.500 englischen Übersetzungen. Erzeugt wird es mit `scripts/build-lexicon.py` aus offenen Daten:
+und ein **erweitertes Wörterbuch** (`src/lib/data/generated.json`) mit rund 87.000 weiteren Begriffen – darunter
+17.000 Flüsse weltweit, je knapp 6.000 Säugetier- und Vogelarten mit deutschem Namen, 6.400 deutsche Orte,
+600 Hunderassen und 440 Käsesorten – sowie 13.000 englischen Übersetzungen. Erzeugt wird es mit `scripts/build-lexicon.py` aus offenen Daten:
 
 - [Open English WordNet](https://en-word.net) – die vollständige Begriffshierarchie (alle Vögel, Werkzeuge, Käsesorten …),
 - [OdeNet](https://github.com/hdaSprachtechnologie/odenet) (Offenes Deutsches WordNet, aus OpenThesaurus) und

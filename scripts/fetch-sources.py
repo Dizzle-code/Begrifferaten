@@ -216,8 +216,9 @@ PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 
 
 def members_query(spec):
-    """spec "Q123:mode[:de]": all = instances and subclasses, sub = subclasses only,
-    inst = direct instances, taxon = species below a taxon; ":de" = of German origin."""
+    """spec "Q123:mode[:de][:dewiki]": all = instances and subclasses, sub = subclasses only,
+    inst = direct instances, taxon = species below a taxon; ":de" = of German origin,
+    ":dewiki" = only items with a German Wikipedia article (for very big classes)."""
     parts = spec.split(':')
     cls, mode = parts[0], (parts[1] if len(parts) > 1 else 'all')
     where = {
@@ -228,6 +229,8 @@ def members_query(spec):
     }[mode]
     if 'de' in parts[2:]:
         where += ' ?item wdt:P495 wd:Q183 .'
+    if 'dewiki' in parts[2:]:  # big classes: only items with a German Wikipedia article
+        where += ' ?dewiki schema:about ?item ; schema:isPartOf <https://de.wikipedia.org/> .'
     return PREFIX + f"""SELECT ?item ?label ?alias ?links ?dewiki ?taxname WHERE {{
   {where}
   ?item rdfs:label ?label . FILTER(LANG(?label) = "de")

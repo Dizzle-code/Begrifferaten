@@ -461,7 +461,7 @@ DE_ROOTS = {
     'kaese': ['Käse', 'Käsesorte', 'Hartkäse', 'Weichkäse', 'Frischkäse', 'Schnittkäse'],
     'getraenk': ['Getränk', 'Cocktail', 'Bier', 'Wein', 'Spirituose', 'Schnaps', 'Likör', 'Saft', 'Tee', 'Limonade', 'Heißgetränk', 'Erfrischungsgetränk', 'Mischgetränk', 'Kaffeegetränk', 'Weinsorte', 'Rebsorte', 'Biersorte', 'Aperitif', 'Longdrink', 'Branntwein', 'Brand', 'Whisky', 'Schaumwein', 'Bitter', 'Kräuterlikör', 'Mixgetränk', 'Kaltgetränk', 'Milchgetränk'],
     'gewuerz': ['Gewürz', 'Küchenkraut', 'Kraut', 'Gewürzmischung', 'Würzmittel'],
-    'suesses': ['Süßigkeit', 'Süßware', 'Bonbon', 'Praline', 'Schokolade', 'Konfekt', 'Lutscher', 'Gummibonbon', 'Fruchtgummi', 'Lakritz', 'Keks', 'Plätzchen', 'Weihnachtsgebäck', 'Dessert', 'Nachtisch', 'Süßspeise', 'Eis', 'Speiseeis', 'Gebäck', 'Kuchen', 'Torte', 'Konditorware'],
+    'suesses': ['Süßigkeit', 'Süßware', 'Bonbon', 'Praline', 'Schokolade', 'Konfekt', 'Lutscher', 'Gummibonbon', 'Fruchtgummi', 'Lakritz', 'Keks', 'Plätzchen', 'Weihnachtsgebäck', 'Dessert', 'Nachtisch', 'Süßspeise', 'Eis', 'Speiseeis', 'Torte', 'Konditorware'],
     'gericht': ['Gericht', 'Speise', 'Suppe', 'Eintopf', 'Auflauf', 'Hauptgericht', 'Nachspeise', 'Mehlspeise', 'Wurst', 'Knödel', 'Fischgericht', 'Fleischgericht', 'Hering', 'Hackfleisch', 'Kartoffelgericht', 'Nudelgericht', 'Eiergericht', 'Hausmannskost', 'Imbiss', 'Salat', 'Pfannkuchen', 'Klops'],
     'saeugetier': ['Säugetier', 'Raubtier', 'Nagetier', 'Huftier', 'Paarhufer', 'Unpaarhufer', 'Affe', 'Menschenaffe', 'Wal', 'Robbe', 'Fledermaus', 'Beuteltier', 'Katze', 'Hund', 'Bär', 'Marder', 'Hirsch', 'Antilope', 'Rind', 'Schaf', 'Ziege', 'Pferd', 'Maus', 'Ratte'],
     'vogel': ['Vogel', 'Singvogel', 'Greifvogel', 'Raubvogel', 'Wasservogel', 'Watvogel', 'Seevogel', 'Eule', 'Papagei', 'Specht', 'Taube', 'Ente', 'Gans', 'Huhn', 'Möwe', 'Reiher', 'Falke', 'Adler', 'Fink', 'Meise', 'Drossel'],
@@ -496,6 +496,7 @@ OFFENSIVE = {'negerkuss', 'mohrenkopf', 'negerbrot', 'zigeunerschnitzel', 'zigeu
              'zigeunerspiess', 'mohrenkuss', 'mohr', 'neger', 'zigeuner', 'eskimo', 'eskimokuss', 'kaffer',
              'hottentotte', 'judensau', 'nafri', 'kanake', 'schlitzauge', 'bimbo', 'krueppel', 'spast', 'mongo'}
 OT_BAD_LEVELS = {'vulgär', 'derb'}
+OT_DEPTH = {'himmel': 1}  # constellations share synsets with animals ("Steinbock")
 SENSE_NUM = re.compile(r'(\d+)')
 
 
@@ -535,7 +536,15 @@ class Wiktionary:
         """(children) groups of w whose meaning belongs to the prompt."""
         recs = self.recs.get(w, ())
         if len(recs) == 1 and recs[0]['n'] <= 1:
-            return list(recs[0]['hypo'].values())  # unambiguous word
+            r = recs[0]
+            kids = list(r['hypo'].values())
+            if parent is None or parent in r['hyper']:
+                return kids
+            # unambiguous, but is it the meaning we came for? ("Altar" the constellation vs. the church altar)
+            if not r['hyper'] and (normalize(w).endswith(normalize(parent)[-4:])
+                                   or any({normalize(x) for x in cs} & target for cs in kids)):
+                return kids
+            return []
         if parent is not None:
             # deeper down only senses that name their parent as "Oberbegriff"
             out = []
@@ -602,12 +611,12 @@ class OpenThesaurus:
             front = nxt
         return seen
 
-    def closure(self, roots, target):
+    def closure(self, roots, target, depth=2):
         out = []
         for r in roots:
             cands = sorted(self.synsets_of.get(r, ()))
             for sid in cands:
-                sub = self.below(sid)
+                sub = self.below(sid, depth)
                 ws = [w for s in sorted(sub) for w in self.words[s]]
                 fit = len({normalize(w) for w in ws} & target)
                 if fit >= 2 or (len(cands) == 1 and fit >= 1):
@@ -651,7 +660,7 @@ def add_open_de(pid, wk, ot, wd, known, stems, heads, added, en_extra, counts):
     if wk and roots:
         counts['wiktionary'] += sum(1 for t in wk.closure(roots, target) if take(t))
     if ot and roots:
-        counts['openthesaurus'] += sum(1 for t in ot.closure(roots, target) if take(t))
+        counts['openthesaurus'] += sum(1 for t in ot.closure(roots, target, OT_DEPTH.get(pid, 2)) if take(t))
     for qid, it in sorted((wd or {}).get(pid, {}).items()):
         if qid.startswith('_'):
             continue
@@ -662,7 +671,8 @@ def add_open_de(pid, wk, ot, wd, known, stems, heads, added, en_extra, counts):
         elif not it['dewiki'] and it['links'] < 3:
             continue
         z = zipf_frequency(lab, 'de')
-        tier = min(tier_from_zipf(z) if z > 0 else 4, links_tier(it['links']))
+        # word frequency and Wikipedia prominence together ("Adler" is common, the cheese is not)
+        tier = (tier_from_zipf(z) + links_tier(it['links']) + 1) // 2 if z > 0 else links_tier(it['links'])
         k = take(lab, tier, strict=False)
         if not k:
             continue
@@ -712,6 +722,8 @@ def main(tsv: str, oewn: str = None, odenet: str = None, cities: str = None, wik
     if wikidata:
         import gzip
         wd = json.load(gzip.open(wikidata, 'rt', encoding='utf-8'))['members']
+        cfg = json.loads((ROOT / 'scripts' / 'wikidata-classes.json').read_text(encoding='utf-8'))
+        wd = {pid: v for pid, v in wd.items() if pid in cfg}  # classes dropped from the config stay out
     counts = defaultdict(int)
 
     parents = defaultdict(set)
