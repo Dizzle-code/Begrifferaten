@@ -28,10 +28,13 @@
   /** "Meinst du …?" – shown instead of silently correcting a typo. */
   let hint = $state<{ typed: string; label: string } | null>(null)
 
-  // focus the field when a new task appears
+  // Identifies the current task. A primitive, so it only changes when a new task
+  // starts (or is restarted after a host takeover) – not on every state sync.
+  const taskKey = $derived(`${s.round}:${s.deadline}`)
+
+  // clear and focus the field when a new task appears
   $effect(() => {
-    void s.round
-    void s.deadline
+    void taskKey
     draft = ''
     hint = null
     if (matchMedia('(pointer: fine)').matches) queueMicrotask(() => input?.focus())

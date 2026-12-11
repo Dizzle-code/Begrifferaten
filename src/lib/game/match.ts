@@ -81,7 +81,9 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
   // 3) inflection (plural etc.)
   const s = stem(n)
   for (const e of idx) if (e.stem === s) return result('exact', e.def)
-  // 4) compound: "<modifier><known answer>" or "<modifier><umbrella term>"
+  // 4) almost a lexicon word (typo kept on purpose): never auto-accept, the room votes
+  if (nearest(prompt, n)) return { kind: 'unknown', key: n, label: capitalise(raw), tier: 0, cool: false }
+  // 5) compound: "<modifier><known answer>" or "<modifier><umbrella term>"
   if (n.length >= 6) {
     for (const e of idx) {
       if (e.key.length >= 4 && n.length - e.key.length >= 3 && n.endsWith(e.key)) {
@@ -104,11 +106,14 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
  * Returns the suggested label, or null.
  */
 export function suggest(prompt: PromptDef, raw: string): string | null {
-  const m = matchAnswer(prompt, raw)
-  if (m.kind !== 'unknown' && m.kind !== 'compound') return null
-  const n = normalize(raw)
+  if (matchAnswer(prompt, raw).kind !== 'unknown') return null
+  return nearest(prompt, normalize(raw))?.def.label ?? null
+}
+
+/** Closest lexicon entry within the typo tolerance for this word length. */
+function nearest(prompt: PromptDef, n: string): Indexed | undefined {
   const tol = tolerance(n.length)
-  if (tol === 0) return null
+  if (tol === 0) return undefined
   let best: Indexed | undefined
   let bestD = tol + 1
   for (const e of index(prompt)) {
@@ -118,7 +123,7 @@ export function suggest(prompt: PromptDef, raw: string): string | null {
       bestD = d
     }
   }
-  return best ? best.def.label : null
+  return best
 }
 
 export function capitalise(raw: string): string {

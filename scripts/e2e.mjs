@@ -53,7 +53,7 @@ await host.getByRole('button', { name: /Spiel starten/ }).click()
 
 const players = [host, bob, cleo]
 async function answerAll(words) {
-  for (const p of players) await p.waitForSelector('#ans', { timeout: 10000 })
+  for (let i = 0; i < players.length; i++) if (words[i]) await players[i].waitForSelector('#ans', { timeout: 10000 })
   const task = await host.locator('.task').first().textContent()
   log('task:', task)
   await host.waitForTimeout(900)
@@ -73,6 +73,16 @@ const words = await host.evaluate(() => {
   return [a.find((x) => x.tier === 1).label, a.find((x) => x.tier === 5).label, 'Quatschwort']
 })
 log('answers', words.join(' / '))
+// Regression: a half-typed answer must survive state syncs (heartbeats, other players answering).
+await host.waitForSelector('#ans')
+await host.locator('#ans').pressSequentially('Halb', { delay: 40 })
+await cleo.waitForSelector('#ans')
+await cleo.fill('#ans', words[2]); await cleo.keyboard.press('Enter')
+await host.waitForTimeout(3500) // > one heartbeat
+const kept = await host.inputValue('#ans')
+log(`typed text after 3.5 s of syncs: "${kept}"`)
+if (kept !== 'Halb') fail('input was cleared while typing')
+words[2] = null // Cleo already answered
 await answerAll(words)
 for (const p of players) await waitPhase(p, '.rv')
 log('reveal reached on all 3')

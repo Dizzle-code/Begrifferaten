@@ -55,6 +55,10 @@ describe('matching', () => {
     expect(suggest(brot, 'Pumpernickel')).toBeNull() // already right
     expect(suggest(brot, 'Kuchen')).toBeNull() // nothing similar
     expect(suggest(brot, 'Brott')).toBeNull() // short words: no guessing
+    // a typo that happens to end in a known word is still a typo, not a compound
+    expect(matchAnswer(brot, 'Vollkornbrott').kind).toBe('unknown')
+    expect(matchAnswer(PROMPT_BY_ID.get('element')!, 'Sauestoff').kind).toBe('unknown')
+    expect(suggest(PROMPT_BY_ID.get('element')!, 'Sauestoff')).toBe('Sauerstoff')
   })
   it('tolerates plurals and aliases', () => {
     expect(matchAnswer(brot, 'Vinschger').label).toBe('Vinschgauer')
