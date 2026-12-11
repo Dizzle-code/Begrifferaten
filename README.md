@@ -1,0 +1,98 @@
+# Begrifferaten
+
+Ein Wort- und Begriffe-Ratespiel für Smartphones – Multiplayer direkt von Gerät zu Gerät.
+
+Jede Runde gibt es eine Aufgabe, z. B. **„Nenne ein Brot."** Wer nur „Brot" sagt, bekommt 3 Punkte.
+„Vollkornbrot" bringt 10, „Pumpernickel" 45, „Vinschgauer" 100. **Je seltener der Begriff, desto mehr Punkte.**
+
+## Spielablauf
+
+1. **Raum erstellen** → 5-stelliger Raumcode, Einladung per Teilen-Dialog, Link oder QR-Code.
+2. **Aufgabe**: Jeder gibt einen Begriff ab, solange die Zeit läuft (ein Entwurf wird kurz vor Ablauf automatisch abgegeben).
+3. **Auflösung**: Die Antworten werden der Reihe nach aufgedeckt – die seltenste zuletzt – und landen auf der *Seltenheitsleiter*.
+   Unbekannte Wörter werden per Abstimmung zugelassen, besonders gute Ideen bekommen einen *Geistesblitz*.
+4. **Punktestand** mit animierter Rangliste, am Ende Siegertreppchen und die besten Begriffe der Partie.
+
+## Punkte – fair und nachvollziehbar
+
+| Baustein | Punkte |
+|---|---|
+| Oberbegriff („Brot" bei „Nenne ein Brot") | 3 |
+| Häufig / Geläufig / Selten / Rar / Exotisch | 10 / 25 / 45 / 70 / 100 |
+| Gleiche Antwort mehrerer Spieler | Seltenheitspunkte werden **geteilt** |
+| Unikat (als Einzige/r genannt) | +5 |
+| Tempo (je nach Restzeit) | bis +10 – nie mehr als der Abstand zur nächsten Seltenheitsstufe |
+| Glanzstück (im Lexikon markierte, besonders coole Begriffe) | +20 |
+| Geistesblitz von Mitspielern | +10 je Stimme, max. +30 |
+
+**Erkennung:** Groß-/Kleinschreibung, Umlaute (ae/ä), Artikel, Plural und Tippfehler werden toleriert.
+Zusammensetzungen, die auf einen bekannten Begriff enden („Kürbiskern-Vollkornbrot"), gelten als eigene
+Wortschöpfung (mind. „Selten"), solange die Mehrheit nicht widerspricht. Begriffe, die nicht im Lexikon stehen,
+zählen als „Rar", wenn die Mehrheit zustimmt. Eigene Antworten kann man weder bewerten noch mit Geistesblitzen versehen.
+
+Das Lexikon (`src/lib/data/lexikon-*.ts`) enthält 36 Aufgaben aus 9 Themen mit insgesamt über 4.000 eingestuften Begriffen
+und ist als einfache Textliste leicht erweiterbar:
+
+```
+# id | kategorie | Aufgabe | Hinweis | Oberbegriffe
+Vollkornbrot=1; Pumpernickel=3; Vinschgauer/Vinschger=5!
+```
+
+## Peer-to-Peer-Architektur
+
+- **WebRTC-Datenkanäle** zwischen allen Geräten (Vollvermaschung, bis 12 Spieler). Es gibt keinen Spielserver.
+- **Verbindungsaufbau** ohne eigene Infrastruktur über [Trystero](https://github.com/dmotz/trystero):
+  Die Geräte finden sich gleichzeitig über **zwei unabhängige öffentliche Netze** (Nostr-Relays und BitTorrent-Tracker).
+  Fällt eines aus, funktioniert das andere. Der Raumcode dient als Passwort, die Metadaten auf den Relays sind verschlüsselt.
+  Danach laufen alle Spieldaten direkt zwischen den Geräten.
+- **Gastgeber-autoritativ**: Das Gerät des Gastgebers führt die Spiel-Engine (`src/lib/game/engine.ts`, reine Funktionen)
+  und verteilt den Spielstand; alle anderen senden Aktionen, die bis zur Bestätigung erneut gesendet werden.
+- **Ausfallsicher**:
+  - Verlässt der Gastgeber das Spiel, übernimmt nach ~5 s automatisch der am längsten anwesende Spieler aus dem letzten Spielstand.
+  - Nach einem Neuladen tritt man mit derselben Spieler-ID wieder bei (Punkte bleiben erhalten).
+  - Gibt es kurzzeitig zwei Gastgeber (z. B. nach einem Funkloch), gewinnt eindeutig der neuere Stand (Epoche), danach der früher Beigetretene.
+  - Timer laufen in Gastgeber-Zeit mit Uhrenabgleich; doppelt empfangene Nachrichten werden verworfen.
+- **Grenzen**: In sehr restriktiven Netzen (symmetrisches NAT, manche Firmen-/Mobilfunknetze) kann eine direkte Verbindung scheitern.
+  Dann hilft ein TURN-Relay, das optional per `localStorage.setItem('bg.turn', JSON.stringify({urls:'turn:…', username:'…', credential:'…'}))` hinterlegt werden kann.
+
+## Plattformen
+
+- **Web / PWA**: läuft in jedem aktuellen Browser auf iOS und Android, installierbar („Zum Home-Bildschirm"), App-Hülle offline verfügbar.
+- **Native Apps (iOS & Android)** über [Capacitor](https://capacitorjs.com): Projekte liegen in `ios/` und `android/`.
+  Die Capacitor-CLI benötigt **Node ≥ 24**, für die Builds Xcode bzw. Android Studio.
+
+```bash
+npm run cap:android   # baut, synchronisiert und öffnet Android Studio
+npm run cap:ios       # baut, synchronisiert und öffnet Xcode
+```
+
+Für Einladungslinks aus den nativen Apps die öffentliche Web-Adresse setzen: `VITE_PUBLIC_URL=https://… npm run build`
+(ohne diese Angabe teilt die App nur den Raumcode).
+
+## Entwicklung
+
+```bash
+npm install
+npm run dev        # Entwicklungsserver (auch im LAN erreichbar)
+npm test           # Unit-Tests: Abgleich, Punkte, Engine, Lexikon-Konsistenz
+npm run check      # Typprüfung
+npm run build && npm run e2e   # Browser-Test mit 3 Spielern inkl. Gastgeber-Ausfall und Neuladen
+```
+
+Mit `?net=local` in der URL sprechen Browser-Tabs über einen `BroadcastChannel` statt WebRTC miteinander –
+praktisch, um eine Partie mit mehreren Tabs auf einem Rechner zu testen.
+
+**Deployment**: Der Workflow `.github/workflows/ci.yml` testet jeden Push und veröffentlicht `main` auf GitHub Pages
+(in den Repository-Einstellungen unter *Pages → Source* „GitHub Actions" wählen).
+
+## Projektstruktur
+
+```
+src/
+  lib/game/      normalize.ts · match.ts · scoring.ts · engine.ts · types.ts
+  lib/data/      Lexikon (Aufgaben, Begriffe, Seltenheitsstufen)
+  lib/net/       transport.ts (WebRTC/Trystero, BroadcastChannel) · session.svelte.ts (Sync, Host-Übergabe)
+  components/    Home · Lobby · Question · Reveal · Scores · Final · RarityLadder · TopBar
+tests/           Vitest
+scripts/e2e.mjs  Playwright-Mehrspieler-Test
+```

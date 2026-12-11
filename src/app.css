@@ -1,0 +1,125 @@
+/* VOICE   occasion: a party word game for friends, bright and quick, never childish
+   IDEA    the frequency dictionary's long tail – common words crowd the tall head,
+           rare words live far out in the tail; every answer lands on that curve
+   PICTURE the "Seltenheitskurve": a stepped mass falling left to right, five rarity
+           steps, words and player tokens standing on their step
+   COLOUR  white ground (ink night at dark), ultramarine fields, gold for the rare end,
+           coral for vetoes and sparks
+   TYPE    Unbounded 600–800 for words and numbers + Onest for everything else
+   LAYOUT  phone: bar, prompt field, curve, input pinned to the thumb zone.
+           laptop: game column + standings column side by side */
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0c0d16);
+  --ink: light-dark(#0d0f1f, #f2f3ff);
+  --mute: light-dark(#5a5f7a, #a4a8c4);
+  --line: light-dark(#e3e5f2, #262a40);
+  --panel: light-dark(#f4f5fc, #161827);
+  --panel2: light-dark(#eceefa, #1e2134);
+  --blue: #2337ff;
+  --blue-ink: #ffffff;
+  --blue-deep: light-dark(#1626c9, #1a29d6);
+  --field: light-dark(#2337ff, #1b2be6);
+  --gold: #ffd400;
+  --gold-ink: #1d1600;
+  --coral: #ff5b3a;
+  --ok: #17a35b;
+  --t0: light-dark(#d9dcef, #33374f);
+  --t1: light-dark(#c7cdfb, #3a4380);
+  --t2: light-dark(#8f9bff, #5866ff);
+  --t3: #4d5cff;
+  --t4: #2337ff;
+  --t5: #ffd400;
+  --radius: 18px;
+  --display: 'Unbounded Variable', 'Unbounded', ui-rounded, system-ui, sans-serif;
+  --text: 'Onest Variable', 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 var(--text);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+#app { min-height: 100%; display: flex; flex-direction: column; }
+
+h1, h2, h3 { font-family: var(--display); line-height: 1.05; letter-spacing: -0.02em; margin: 0; }
+h1 { font-size: clamp(32px, 8vw, 52px); font-weight: 800; }
+h2 { font-size: clamp(24px, 5.6vw, 34px); font-weight: 700; }
+h3 { font-size: 18px; font-weight: 700; }
+p { margin: 0; }
+.mute { color: var(--mute); }
+.num { font-family: var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+button { font: inherit; color: inherit; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 0 22px; border-radius: 999px; border: 0;
+  background: var(--blue); color: var(--blue-ink);
+  font: 600 17px/1 var(--text); cursor: pointer;
+  transition: transform 0.12s ease, background 0.2s ease, opacity 0.2s;
+  touch-action: manipulation; user-select: none;
+}
+.btn:hover { background: var(--blue-deep); }
+.btn:active { transform: scale(0.97); }
+.btn:focus-visible, .chip:focus-visible, .field:focus-visible, .seg button:focus-visible {
+  outline: 3px solid var(--gold); outline-offset: 2px;
+}
+.btn[disabled] { opacity: 0.45; pointer-events: none; }
+.btn.gold { background: var(--gold); color: var(--gold-ink); }
+.btn.gold:hover { background: #ffdf3d; }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.btn.ghost:hover { background: var(--panel); }
+.btn.light { background: #fff; color: #0d0f1f; }
+.btn.light:hover { background: #eef0ff; }
+.btn.small { min-height: 40px; padding: 0 16px; font-size: 15px; }
+.btn.wide { width: 100%; }
+
+.field {
+  width: 100%; min-height: 54px; padding: 0 18px; border-radius: 14px;
+  border: 2px solid var(--line); background: var(--bg); color: var(--ink);
+  font: 500 17px/1 var(--text);
+  transition: border-color 0.2s;
+}
+.field:focus { border-color: var(--blue); outline: none; }
+.field::placeholder { color: var(--mute); opacity: 0.8; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+  border-radius: 999px; border: 2px solid var(--line); background: transparent;
+  font: 600 14px/1 var(--text); cursor: pointer; transition: all 0.15s ease;
+}
+.chip[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+.seg { display: flex; padding: 4px; gap: 4px; background: var(--panel); border-radius: 999px; }
+.seg button {
+  flex: 1; min-height: 40px; border: 0; border-radius: 999px; background: transparent;
+  font: 600 15px/1 var(--text); cursor: pointer; color: var(--mute); transition: all 0.15s;
+}
+.seg button[aria-pressed='true'] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line); }
+
+.label { font-size: 14px; font-weight: 600; color: var(--mute); margin-bottom: 8px; display: block; }
+
+.screen {
+  flex: 1; display: flex; flex-direction: column; width: 100%;
+  max-width: 1180px; margin: 0 auto;
+  padding: calc(12px + var(--safe-t)) max(16px, var(--safe-r)) calc(16px + var(--safe-b)) max(16px, var(--safe-l));
+}
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}

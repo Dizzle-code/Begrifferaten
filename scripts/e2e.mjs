@@ -1,0 +1,177 @@
+// End-to-end test: three players in one browser (tabs talk over BroadcastChannel,
+// the same game/session code as with WebRTC). Plays rounds, votes, and kills the host.
+// Usage: npm run build && npm run e2e
+import { createRequire } from 'node:module'
+import { spawn } from 'node:child_process'
+const { chromium } = createRequire(import.meta.url)('playwright')
+
+const PORT = 4179
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' })
+await new Promise((r) => server.stdout.on('data', (d) => String(d).includes('Local') && r()))
+const BASE = `http://localhost:${PORT}/?net=local`
+const shots = process.env.SHOTS
+const fail = (m) => { console.error('FAIL', m); process.exitCode = 1 }
+const log = (...a) => console.log('·', ...a)
+
+process.on('exit', () => server.kill())
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.error(e); server.kill(); process.exit(1) })
+const browser = await chromium.launch()
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
+const errors = []
+async function open(name, color, url = BASE) {
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`))
+  p.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`))
+  await p.goto(url)
+  await p.fill('#name', name)
+  await p.locator('.sw').nth(color).click()
+  return p
+}
+const shot = async (p, n) => shots && p.screenshot({ path: `${shots}/${n}.png` })
+
+const host = await open('Hanna', 0)
+await shot(host, '01-home')
+await host.getByRole('button', { name: 'Raum erstellen' }).click()
+await host.waitForSelector('.tiles')
+const code = (await host.locator('.tile').allTextContents()).join('')
+log('room', code)
+
+const bob = await open('Bob', 3)
+await bob.getByRole('button', { name: 'Mit Code beitreten' }).click()
+await bob.fill('#code', code)
+await bob.getByRole('button', { name: 'Raum beitreten' }).click()
+const cleo = await open('Cleo', 5, `${BASE}#${code}`)
+await cleo.getByRole('button', { name: 'Raum beitreten' }).click()
+
+await host.waitForFunction(() => document.querySelectorAll('.players li').length === 3, null, { timeout: 10000 })
+log('3 players in lobby')
+await host.getByRole('button', { name: '5', exact: true }).click()
+await host.getByRole('button', { name: '25 s' }).click()
+await bob.waitForFunction(() => document.querySelector('.seg button[aria-pressed=true]')?.textContent === '5')
+await shot(host, '02-lobby')
+await host.getByRole('button', { name: /Spiel starten/ }).click()
+
+const players = [host, bob, cleo]
+async function answerAll(words) {
+  for (const p of players) await p.waitForSelector('#ans', { timeout: 10000 })
+  const task = await host.locator('.task').first().textContent()
+  log('task:', task)
+  await host.waitForTimeout(900)
+  await shot(host, '03-question')
+  for (let i = 0; i < players.length; i++) {
+    if (!words[i]) continue
+    await players[i].fill('#ans', words[i])
+    await players[i].keyboard.press('Enter')
+  }
+}
+async function waitPhase(p, sel, t = 15000) { await p.waitForSelector(sel, { timeout: t }) }
+
+// Round 1: common vs. rare vs. unknown word
+const words = await host.evaluate(() => {
+  const s = window.__bg.session().state
+  const a = window.__bg.answers(s.prompt.id)
+  return [a.find((x) => x.tier === 1).label, a.find((x) => x.tier === 5).label, 'Quatschwort']
+})
+log('answers', words.join(' / '))
+await answerAll(words)
+for (const p of players) await waitPhase(p, '.rv')
+log('reveal reached on all 3')
+await host.waitForTimeout(3500)
+// Bob votes on Cleo's unknown word if there is one
+const voteBtn = bob.getByRole('button', { name: /^Gilt nicht/ })
+if (await voteBtn.count()) { await voteBtn.first().click(); log('bob voted') }
+const spark = host.getByRole('button', { name: 'Geistesblitz vergeben' })
+if (await spark.count()) { await spark.first().click(); log('host sparked') }
+await host.waitForTimeout(600)
+await shot(host, '04-reveal')
+const cards = await host.locator('.card').count()
+if (cards !== 3) fail(`expected 3 cards, got ${cards}`)
+for (const p of players) await p.getByRole('button', { name: /^Weiter/ }).click()
+for (const p of players) await waitPhase(p, '.sc')
+await host.waitForTimeout(1200)
+await shot(host, '05-scores')
+const scoresHost = await host.locator('.score').allTextContents()
+const scoresBob = await bob.locator('.score').allTextContents()
+log('scores host view', scoresHost.join(','), 'bob view', scoresBob.join(','))
+if (scoresHost.join() !== scoresBob.join()) fail('scores differ between devices')
+const byName = await host.evaluate(() => Object.fromEntries(window.__bg.session().state.players.map((p) => [p.name, p.score])))
+log('scores', JSON.stringify(byName))
+if (!(byName.Bob > byName.Hanna && byName.Hanna > 0)) fail('rare word should beat common word')
+if (byName.Cleo !== 0) fail('vetoed unknown word should score 0')
+for (const p of players) await p.getByRole('button', { name: /Nächste Aufgabe/ }).click()
+
+// Round 2: host leaves mid-question → Bob (earliest joiner) must take over
+for (const p of players) await p.waitForSelector('#ans', { timeout: 10000 })
+await bob.fill('#ans', 'Test'); await bob.keyboard.press('Enter')
+log('closing host tab mid-question')
+await host.close()
+players.splice(0, 1)
+await bob.waitForFunction(() => document.querySelector('.code') && true)
+const t0 = Date.now()
+// after takeover the question restarts, so Bob can answer again
+await bob.waitForSelector('#ans', { timeout: 20000 })
+log(`takeover after ${((Date.now() - t0) / 1000).toFixed(1)} s`)
+await bob.fill('#ans', 'Igel'); await bob.keyboard.press('Enter')
+await cleo.waitForSelector('#ans', { timeout: 10000 })
+await cleo.fill('#ans', 'Schnabeltier'); await cleo.keyboard.press('Enter')
+for (const p of players) await waitPhase(p, '.rv')
+log('round 2 resolved by new host')
+await shot(bob, '06-reveal-after-takeover')
+
+// Play remaining rounds quickly
+for (let r = 0; r < 4; r++) {
+  for (const p of players) {
+    const b = p.getByRole('button', { name: /^Weiter|Nächste Aufgabe|Zum Endergebnis/ })
+    await b.waitFor({ timeout: 15000 })
+    await b.click()
+  }
+  const fin = await bob.locator('.fin').count()
+  if (fin) break
+  for (const p of players) await waitPhase(p, '.sc')
+  for (const p of players) {
+    const b = p.getByRole('button', { name: /Nächste Aufgabe|Zum Endergebnis/ })
+    await b.click()
+  }
+  if (await bob.locator('.fin').count()) break
+  await bob.waitForSelector('#ans, .fin', { timeout: 10000 })
+  if (await bob.locator('.fin').count()) break
+  await bob.fill('#ans', 'Rose'); await bob.keyboard.press('Enter')
+  await cleo.fill('#ans', 'Edelweiß'); await cleo.keyboard.press('Enter')
+  for (const p of players) await waitPhase(p, '.rv')
+}
+await bob.waitForSelector('.fin', { timeout: 20000 }).catch(() => fail('no final screen'))
+await bob.waitForTimeout(1200)
+await shot(bob, '07-final')
+log('final:', (await bob.locator('.hero h1').textContent())?.trim())
+
+// Scenario 2: the host reloads the page mid-game and must find its way back.
+{
+  const a = await open('Ada', 1)
+  await a.getByRole('button', { name: 'Raum erstellen' }).click()
+  await a.waitForSelector('.tiles')
+  const code2 = (await a.locator('.tile').allTextContents()).join('')
+  const b = await open('Ben', 2, `${BASE}#${code2}`)
+  await b.getByRole('button', { name: 'Raum beitreten' }).click()
+  await a.waitForFunction(() => document.querySelectorAll('.players li').length === 2)
+  await a.getByRole('button', { name: /Spiel starten/ }).click()
+  await a.waitForSelector('#ans')
+  await a.reload()
+  log('host reloaded mid-question')
+  const t1 = Date.now()
+  await a.waitForSelector('#ans, .locked', { timeout: 25000 })
+  await b.waitForSelector('#ans, .locked', { timeout: 5000 })
+  const view = async (p) => p.evaluate(() => { const s = window.__bg.session(); return { host: s.isHost, hostId: s.state.hostId, n: s.state.players.filter((x) => x.connected).length } })
+  await a.waitForTimeout(3000)
+  const [va, vb] = [await view(a), await view(b)]
+  log(`back in game after ${((Date.now() - t1) / 1000).toFixed(1)} s`, JSON.stringify(va), JSON.stringify(vb))
+  if (va.hostId !== vb.hostId || va.host === vb.host || va.n !== 2 || vb.n !== 2) fail('reload: devices disagree about the host')
+  // the game still advances
+  for (const p of [a, b]) { await p.fill('#ans', 'Apfel').catch(() => {}); await p.keyboard.press('Enter') }
+  await a.waitForSelector('.rv', { timeout: 30000 }).catch(() => fail('reload: round did not resolve'))
+  log('round after reload resolved')
+}
+
+if (errors.length) fail('console errors:\n' + errors.join('\n'))
+await browser.close()
+server.kill()
+console.log(process.exitCode ? 'E2E FAILED' : 'E2E OK')

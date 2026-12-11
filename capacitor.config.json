@@ -1,0 +1,8 @@
+{
+  "appId": "de.begrifferaten.app",
+  "appName": "Begrifferaten",
+  "webDir": "dist",
+  "backgroundColor": "#1b2bff",
+  "ios": { "contentInset": "never" },
+  "android": { "allowMixedContent": false }
+}

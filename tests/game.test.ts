@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest'
+import { PROMPTS, PROMPT_BY_ID, parseLexikon } from '../src/lib/data'
+import { matchAnswer } from '../src/lib/game/match'
+import { distance, normalize } from '../src/lib/game/normalize'
+import { scoreRound, TIER_POINTS } from '../src/lib/game/scoring'
+import { apply, createLobby, adoptState, nextHost, outranks, pickQueue, setConnected, tick } from '../src/lib/game/engine'
+import type { RevealEntry } from '../src/lib/game/types'
+
+const brot = PROMPT_BY_ID.get('brot')!
+
+describe('lexikon', () => {
+  it('parses all prompts with enough answers', () => {
+    expect(PROMPTS.length).toBeGreaterThanOrEqual(30)
+    for (const p of PROMPTS) {
+      expect(p.answers.length, p.id).toBeGreaterThanOrEqual(25)
+      expect(p.heads.length, p.id).toBeGreaterThan(0)
+      for (let t = 1; t <= 5; t++) expect(p.answers.some((a) => a.tier === t), `${p.id} tier ${t}`).toBe(true)
+    }
+  })
+  it('has unique ids', () => {
+    expect(new Set(PROMPTS.map((p) => p.id)).size).toBe(PROMPTS.length)
+  })
+  it('rejects malformed entries', () => {
+    expect(() => parseLexikon('# x | essen | t | | a\nFoo')).toThrow()
+  })
+})
+
+describe('normalize & distance', () => {
+  it('folds umlauts, articles and punctuation', () => {
+    expect(normalize('  Die Brötchen! ')).toBe('broetchen')
+    expect(normalize('Weißbrot')).toBe(normalize('Weissbrot'))
+    expect(normalize('Crème brûlée')).toBe('cremebrulee')
+  })
+  it('counts swaps as one edit', () => {
+    expect(distance('pumpernickel', 'pumpenrickel')).toBe(1)
+    expect(distance('abc', 'xyz', 1)).toBe(2)
+  })
+})
+
+describe('matching', () => {
+  it('umbrella term is generic', () => {
+    expect(matchAnswer(brot, 'Brot').kind).toBe('generic')
+    expect(matchAnswer(brot, 'Brote').kind).toBe('generic')
+  })
+  it('specific breads beat the umbrella term', () => {
+    const m = matchAnswer(brot, 'Vollkornbrot')
+    expect(m.kind).toBe('exact')
+    expect(m.tier).toBeGreaterThanOrEqual(1)
+    expect(matchAnswer(brot, 'Pumpernickel').tier).toBeGreaterThan(m.tier)
+  })
+  it('tolerates typos, plurals and aliases', () => {
+    expect(matchAnswer(brot, 'Pumpernikel').kind).toBe('typo')
+    expect(matchAnswer(brot, 'Vinschger').label).toBe('Vinschgauer')
+    expect(matchAnswer(brot, 'baguettes').label).toBe('Baguette')
+  })
+  it('recognises compounds of known words', () => {
+    const m = matchAnswer(brot, 'Kürbiskern-Vollkornbrot')
+    expect(m.kind).toBe('compound')
+    expect(m.tier).toBeGreaterThanOrEqual(3)
+    expect(matchAnswer(brot, 'Quinoabrot').kind).toBe('compound')
+  })
+  it('flags nonsense and unknown words', () => {
+    expect(matchAnswer(brot, 'xx').kind).toBe('invalid')
+    expect(matchAnswer(brot, 'bcdfg').kind).toBe('invalid')
+    expect(matchAnswer(brot, 'Kuchen').kind).toBe('unknown')
+  })
+})
+
+const entry = (playerId: string, over: Partial<RevealEntry>): RevealEntry => ({
+  playerId, text: 'x', key: playerId, tier: 1, cool: false, typo: false, status: 'valid',
+  left: 0, votes: {}, sparks: [], ...over
+})
+
+describe('scoring', () => {
+  it('rare beats common beats generic', () => {
+    const s = scoreRound([
+      entry('a', { key: 'oberbegriff', status: 'generic', tier: 0 }),
+      entry('b', { key: 'vollkornbrot', tier: 1 }),
+      entry('c', { key: 'pumpernickel', tier: 3 })
+    ])
+    expect(s[0].total).toBeLessThan(s[1].total)
+    expect(s[1].total).toBeLessThan(s[2].total)
+  })
+  it('identical answers share their points', () => {
+    const s = scoreRound([entry('a', { key: 'k', tier: 3 }), entry('b', { key: 'k', tier: 3 })])
+    expect(s[0].parts[0].pts).toBe(Math.round(TIER_POINTS[3] / 2))
+  })
+  it('unknown answers need a majority, compounds survive unless vetoed', () => {
+    const u = entry('a', { status: 'unknown', tier: 0, votes: { b: true, c: false } })
+    expect(scoreRound([u])[0].total).toBe(0)
+    u.votes.d = true
+    expect(scoreRound([u])[0].total).toBeGreaterThan(0)
+    const c = entry('a', { status: 'compound', tier: 3 })
+    expect(scoreRound([c])[0].accepted).toBe(true)
+    c.votes = { b: false }
+    expect(scoreRound([c])[0].accepted).toBe(false)
+  })
+  it('authors cannot vote or spark for themselves', () => {
+    const u = entry('a', { status: 'unknown', tier: 0, votes: { a: true }, sparks: ['a'] })
+    expect(scoreRound([u])[0].total).toBe(0)
+  })
+  it('speed bonus never outweighs one rarity tier', () => {
+    const fast = scoreRound([entry('a', { tier: 1, left: 1 })])[0].total
+    const slow = scoreRound([entry('a', { tier: 2, left: 0 })])[0].total
+    expect(slow).toBeGreaterThan(fast)
+  })
+})
+
+describe('engine', () => {
+  const host = { id: 'h', name: 'Hanna', color: 1 }
+  const bob = { id: 'b', name: 'Bob', color: 2 }
+
+  function game() {
+    let now = 1000
+    const hs = createLobby('ABCDE', host, now, { rounds: 3, seconds: 30, cats: ['essen'] })
+    apply(hs, { t: 'hello', ...bob }, { now: now + 500 })
+    return { hs, now }
+  }
+
+  it('runs a full round', () => {
+    const { hs } = game()
+    let now = 2000
+    apply(hs, { t: 'start', id: 'h' }, { now, rnd: () => 0.3 })
+    expect(hs.pub.phase).toBe('question')
+    expect(hs.pub.queue).toHaveLength(3)
+    hs.pub.prompt = { ...hs.pub.prompt!, id: 'brot' } // force known prompt
+    apply(hs, { t: 'answer', id: 'h', round: 1, text: 'Brot' }, { now: now + 1000 })
+    expect(hs.pub.phase).toBe('question')
+    apply(hs, { t: 'answer', id: 'b', round: 1, text: 'Pumpernickel' }, { now: now + 5000 })
+    expect(hs.pub.phase).toBe('reveal')
+    const e = hs.pub.entries
+    expect(e.find((x) => x.playerId === 'h')!.status).toBe('generic')
+    expect(e.find((x) => x.playerId === 'b')!.label).toBe('Pumpernickel')
+    apply(hs, { t: 'ready', id: 'h', round: 1, phase: 'reveal' }, { now: now + 6000 })
+    apply(hs, { t: 'ready', id: 'b', round: 1, phase: 'reveal' }, { now: now + 6000 })
+    expect(hs.pub.phase).toBe('scores')
+    const [h, b] = hs.pub.players
+    expect(b.score).toBeGreaterThan(h.score)
+    expect(h.score).toBe(3)
+    now += 60_000
+    tick(hs, now)
+    expect(hs.pub.phase).toBe('question')
+    expect(hs.pub.round).toBe(2)
+  })
+
+  it('ignores answers after the first and from strangers', () => {
+    const { hs } = game()
+    apply(hs, { t: 'start', id: 'h' }, { now: 2000 })
+    expect(apply(hs, { t: 'answer', id: 'x', round: 1, text: 'a' }, { now: 2100 })).toBe(false)
+    apply(hs, { t: 'answer', id: 'h', round: 1, text: 'Brot' }, { now: 2100 })
+    expect(apply(hs, { t: 'answer', id: 'h', round: 1, text: 'Pumpernickel' }, { now: 2200 })).toBe(false)
+  })
+
+  it('only the host may start or change settings', () => {
+    const { hs } = game()
+    expect(apply(hs, { t: 'start', id: 'b' }, { now: 2000 })).toBe(false)
+    expect(apply(hs, { t: 'settings', id: 'b', settings: { rounds: 5, seconds: 20, cats: ['tiere'] } }, { now: 2000 })).toBe(false)
+  })
+
+  it('does not wait for disconnected players', () => {
+    const { hs } = game()
+    apply(hs, { t: 'start', id: 'h' }, { now: 2000 })
+    apply(hs, { t: 'answer', id: 'h', round: 1, text: 'Brot' }, { now: 2100 })
+    setConnected(hs, 'b', false, 2200)
+    expect(hs.pub.phase).toBe('reveal')
+  })
+
+  it('a new host can take over mid-game', () => {
+    const { hs } = game()
+    apply(hs, { t: 'start', id: 'h' }, { now: 2000 })
+    const succ = nextHost(hs.pub, new Set(['h']))
+    expect(succ).toBe('b')
+    const taken = adoptState(hs.pub, 'b', 9000)
+    expect(taken.pub.hostId).toBe('b')
+    expect(taken.pub.phase).toBe('question')
+    expect(taken.pub.deadline).toBe(9000 + 30_000)
+  })
+
+  it('resolves two hosts: newer epoch first, then earlier joiner', () => {
+    const { hs } = game()
+    const takeover = adoptState(hs.pub, 'b', 5000)
+    expect(outranks(takeover.pub, hs.pub)).toBe(true)
+    expect(outranks(hs.pub, takeover.pub)).toBe(false)
+    const both = adoptState(hs.pub, 'h', 5000)
+    expect(outranks(both.pub, takeover.pub)).toBe(true) // same epoch, h joined first
+  })
+
+  it('kicked players cannot rejoin', () => {
+    const { hs } = game()
+    apply(hs, { t: 'kick', id: 'h', target: 'b' }, { now: 3000 })
+    expect(hs.pub.players.map((p) => p.id)).toEqual(['h'])
+    expect(apply(hs, { t: 'hello', ...bob }, { now: 3100 })).toBe(false)
+  })
+
+  it('spreads prompts over categories and avoids recent ones', () => {
+    const q = pickQueue({ rounds: 9, seconds: 30, cats: ['essen', 'tiere', 'welt'] }, ['brot'], Math.random)
+    expect(q).toHaveLength(9)
+    expect(q).not.toContain('brot')
+    expect(new Set(q).size).toBe(9)
+  })
+})

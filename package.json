@@ -1,0 +1,41 @@
+{
+  "name": "begrifferaten",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Peer-to-Peer Begriffe-Ratespiel: je seltener der Begriff, desto mehr Punkte.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "e2e": "node scripts/e2e.mjs",
+    "cap:sync": "npm run build && npx -y -p node@24 cap sync",
+    "cap:android": "npm run build && npx -y -p node@24 cap sync android && npx -y -p node@24 cap open android",
+    "cap:ios": "npm run build && npx -y -p node@24 cap sync ios && npx -y -p node@24 cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
+    "@fontsource-variable/onest": "^5.3.2",
+    "@fontsource-variable/unbounded": "^5.3.1",
+    "@trystero-p2p/torrent": "0.27.0",
+    "qrcode-generator": "^2.0.4",
+    "trystero": "0.27.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.4",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
