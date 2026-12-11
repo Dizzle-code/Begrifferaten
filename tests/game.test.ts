@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PROMPTS, PROMPT_BY_ID, parseLexikon } from '../src/lib/data'
-import { matchAnswer, suggest } from '../src/lib/game/match'
+import { check, matchAnswer, suggest, translate } from '../src/lib/game/match'
 import { distance, normalize } from '../src/lib/game/normalize'
 import { scoreRound, TIER_POINTS } from '../src/lib/game/scoring'
 import { apply, createLobby, adoptState, nextHost, outranks, pickQueue, setConnected, tick } from '../src/lib/game/engine'
@@ -208,5 +208,64 @@ describe('engine', () => {
     expect(q).toHaveLength(9)
     expect(q).not.toContain('brot')
     expect(new Set(q).size).toBe(9)
+  })
+})
+
+describe('extended dictionary', () => {
+  const brot = PROMPT_BY_ID.get('brot')!
+
+  it('adds many open-data words on top of the curated lexicon', () => {
+    const auto = PROMPTS.reduce((n, p) => n + p.answers.filter((a) => a.auto).length, 0)
+    const curated = PROMPTS.reduce((n, p) => n + p.answers.filter((a) => !a.auto).length, 0)
+    expect(auto).toBeGreaterThan(curated * 2)
+  })
+
+  it('recognises dictionary words, never above "rar"', () => {
+    const m = matchAnswer(brot, 'Dreikornbrot')
+    expect(m.kind).toBe('exact')
+    expect(m.auto).toBe(true)
+    expect(m.tier).toBeLessThanOrEqual(4)
+    expect(PROMPTS.flatMap((p) => p.answers).filter((a) => a.auto && a.tier > 4)).toEqual([])
+  })
+
+  it('curated entries keep priority over generated ones', () => {
+    const m = matchAnswer(brot, 'Pumpernickel')
+    expect(m.auto).toBeUndefined()
+    expect(m.tier).toBe(PROMPT_BY_ID.get('brot')!.answers.find((a) => a.label === 'Pumpernickel')!.tier)
+  })
+
+  it('dictionary words count unless the room vetoes them', () => {
+    const e = (votes: Record<string, boolean>): RevealEntry => ({
+      playerId: 'a', text: 'Dreikornbrot', label: 'Dreikornbrot', key: 'dreikornbrot', tier: 4, cool: false,
+      status: 'auto', left: 0, votes, sparks: []
+    })
+    expect(scoreRound([e({})])[0].total).toBe(TIER_POINTS[4])
+    expect(scoreRound([e({ b: false, c: false, d: true })])[0].total).toBe(0)
+  })
+})
+
+describe('submit check', () => {
+  const p = (id: string) => PROMPT_BY_ID.get(id)!
+
+  it('offers the German word for English answers', () => {
+    expect(check(p('kaese'), 'cheese')).toMatchObject({ kind: 'translate', label: 'Käse' })
+    expect(check(p('obst'), 'Strawberries')).toMatchObject({ kind: 'translate', label: 'Erdbeere' })
+    expect(check(p('saeugetier'), 'elephant')).toMatchObject({ kind: 'translate', label: 'Elefant' })
+    expect(translate(p('instrument'), 'violin')).toBe('Geige')
+  })
+
+  it('suggests a lexicon word for typos', () => {
+    expect(check(p('brot'), 'Pumpernikel')).toMatchObject({ kind: 'typo', label: 'Pumpernickel' })
+  })
+
+  it('warns about the bare umbrella term and nonsense', () => {
+    expect(check(p('brot'), 'Brot')).toMatchObject({ kind: 'generic' })
+    expect(check(p('brot'), 'xqzt')).toMatchObject({ kind: 'invalid' })
+  })
+
+  it('stays quiet for good answers', () => {
+    expect(check(p('brot'), 'Pumpernickel')).toBeNull()
+    expect(check(p('brot'), 'Dreikornbrot')).toBeNull()
+    expect(check(p('kaese'), 'Gouda')).toBeNull()
   })
 })

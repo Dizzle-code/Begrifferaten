@@ -21,6 +21,8 @@ export interface MatchResult {
   label?: string
   tier: Tier | 0
   cool: boolean
+  /** Matched an entry of the extended (non-curated) dictionary. */
+  auto?: boolean
 }
 
 interface Indexed {
@@ -51,6 +53,7 @@ const result = (kind: MatchKind, def: AnswerDef, extra: Partial<MatchResult> = {
   label: def.label,
   tier: def.tier,
   cool: def.cool,
+  ...(def.auto ? { auto: true } : {}),
   ...extra
 })
 
@@ -106,8 +109,49 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
  * Returns the suggested label, or null.
  */
 export function suggest(prompt: PromptDef, raw: string): string | null {
-  if (matchAnswer(prompt, raw).kind !== 'unknown') return null
-  return nearest(prompt, normalize(raw))?.def.label ?? null
+  const c = check(prompt, raw)
+  return c && (c.kind === 'typo' || c.kind === 'translate') ? c.label : null
+}
+
+/** What the submit check found – the player decides, nothing is changed silently. */
+export type Check =
+  /** English word with a known German counterpart ("cheese" -> "Käse"). */
+  | { kind: 'translate'; label: string; typed: string }
+  /** Almost a lexicon word. */
+  | { kind: 'typo'; label: string; typed: string }
+  /** Only the umbrella term: valid, but worth little. */
+  | { kind: 'generic'; typed: string }
+  /** Doesn't look like a word at all. */
+  | { kind: 'invalid'; typed: string }
+
+/** Run on submit: translate? typo? too generic? nonsense? null = fine as it is. */
+export function check(prompt: PromptDef, raw: string): Check | null {
+  const typed = raw.trim()
+  const m = matchAnswer(prompt, typed)
+  if (m.kind === 'exact') return null
+  if (m.kind === 'invalid') return { kind: 'invalid', typed }
+  const de = translate(prompt, typed)
+  if (de && normalize(de) !== normalize(typed)) return { kind: 'translate', label: de, typed }
+  if (m.kind === 'generic') return { kind: 'generic', typed }
+  if (m.kind === 'unknown') {
+    const near = nearest(prompt, normalize(typed))
+    if (near) return { kind: 'typo', label: near.def.label, typed }
+  }
+  return null
+}
+
+/** English -> German for this prompt ("apples" -> "Apfel"), or null. */
+export function translate(prompt: PromptDef, raw: string): string | null {
+  const en = prompt.en
+  if (!en) return null
+  const n = normalize(raw)
+  if (n.length < 3) return null
+  const forms = [n]
+  if (n.endsWith('ies')) forms.push(n.slice(0, -3) + 'y')
+  if (n.endsWith('es')) forms.push(n.slice(0, -2))
+  if (n.endsWith('s')) forms.push(n.slice(0, -1))
+  for (const f of forms) if (Object.hasOwn(en, f)) return en[f]
+  return null
 }
 
 /** Closest lexicon entry within the typo tolerance for this word length. */

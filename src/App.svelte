@@ -80,7 +80,11 @@
     void import('./lib/data').then((d) => {
       ;(window as unknown as Record<string, unknown>).__bg = {
         session: () => session,
-        answers: (id: string) => d.PROMPT_BY_ID.get(id)?.answers.map((a) => ({ label: a.label, tier: a.tier }))
+        answers: (id: string) => d.PROMPT_BY_ID.get(id)?.answers.map((a) => ({ label: a.label, tier: a.tier, auto: !!a.auto })),
+        prompt: (id: string) => {
+          const p = d.PROMPT_BY_ID.get(id)
+          return p && { heads: p.heads, en: p.en ?? {} }
+        }
       }
     })
   }

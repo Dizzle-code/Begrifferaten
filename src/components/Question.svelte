@@ -3,7 +3,8 @@
   import { backOut } from 'svelte/easing'
   import type { GameSession } from '../lib/net/session.svelte'
   import { CATEGORY_NAME, PROMPT_BY_ID } from '../lib/data'
-  import { suggest } from '../lib/game/match'
+  import { check, type Check } from '../lib/game/match'
+  import { GENERIC_POINTS, TIER_POINTS } from '../lib/game/scoring'
   import { clock } from '../lib/ui/clock.svelte'
   import { buzz, sound } from '../lib/ui/util'
   import Avatar from './Avatar.svelte'
@@ -25,8 +26,8 @@
   let draft = $state('')
   let input: HTMLInputElement | undefined = $state()
   let lastTick = 0
-  /** "Meinst du …?" – shown instead of silently correcting a typo. */
-  let hint = $state<{ typed: string; label: string } | null>(null)
+  /** Submit check ("Meinst du …?", too generic, not a word) – never changes the answer silently. */
+  let hint = $state<Check | null>(null)
 
   // Identifies the current task. A primitive, so it only changes when a new task
   // starts (or is restarted after a host takeover) – not on every state sync.
@@ -55,13 +56,20 @@
     const text = draft.trim()
     if (!text || submitted) return
     const def = PROMPT_BY_ID.get(prompt.id)
-    const label = def ? suggest(def, text) : null
-    if (label && hint?.typed !== text) {
-      hint = { typed: text, label }
+    const found = def ? check(def, text) : null
+    // second press with the same text = "submit as it is"
+    if (found && hint?.typed !== text) {
+      hint = found
       buzz(8)
       return
     }
     send(text)
+  }
+
+  function rethink() {
+    hint = null
+    input?.focus()
+    input?.select()
   }
 
   function send(text: string) {
@@ -103,12 +111,32 @@
   <div class="dock">
   {#if hint && !submitted}
     <div class="toast" role="alertdialog" aria-labelledby="mt" transition:fly={{ y: 16, duration: 260, easing: backOut }}>
-      <p id="mt">Meinst du <b>{hint.label}</b>?</p>
-      <div class="t-act">
-        <button class="btn small" type="button" onclick={() => send(hint!.label)}>Ja, {hint.label}</button>
-        <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>Nein, so abgeben</button>
-      </div>
-      <p class="t-note mute">„{hint.typed}" steht nicht im Lexikon – die Runde stimmt dann darüber ab.</p>
+      {#if hint.kind === 'translate' || hint.kind === 'typo'}
+        {@const label = hint.label}
+        <p id="mt">Meinst du <b>{label}</b>?</p>
+        <div class="t-act">
+          <button class="btn small" type="button" onclick={() => send(label)}>Ja, {label}</button>
+          <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>Nein, so abgeben</button>
+        </div>
+        <p class="t-note mute">
+          {#if hint.kind === 'translate'}„{hint.typed}" ist Englisch – gesucht sind deutsche Begriffe.
+          {:else}„{hint.typed}" steht nicht im Lexikon – die Runde stimmt dann darüber ab.{/if}
+        </p>
+      {:else if hint.kind === 'generic'}
+        <p id="mt"><b>{hint.typed}</b> ist nur der Oberbegriff.</p>
+        <div class="t-act">
+          <button class="btn small" type="button" onclick={rethink}>Genauer werden</button>
+          <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>So abgeben</button>
+        </div>
+        <p class="t-note mute">Bringt nur {GENERIC_POINTS} Punkte – eine genaue, seltene Antwort bis zu {TIER_POINTS[5]}.</p>
+      {:else}
+        <p id="mt"><b>{hint.typed}</b> sieht nicht nach einem Wort aus.</p>
+        <div class="t-act">
+          <button class="btn small" type="button" onclick={rethink}>Ändern</button>
+          <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>Trotzdem abgeben</button>
+        </div>
+        <p class="t-note mute">So zählt die Antwort keine Punkte.</p>
+      {/if}
     </div>
   {/if}
   <form class="answer" onsubmit={(e) => { e.preventDefault(); submit() }}>

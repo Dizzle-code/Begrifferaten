@@ -190,7 +190,7 @@ log('final:', (await bob.locator('.hero h1').textContent())?.trim())
     await p.waitForSelector('#ans')
     const label = await p.evaluate(() => {
       const s = window.__bg.session().state
-      return window.__bg.answers(s.prompt.id).find((x) => /^[A-Za-zäöüÄÖÜß]{8,}$/.test(x.label)).label
+      return window.__bg.answers(s.prompt.id).find((x) => !x.auto && /^[A-Za-zäöüÄÖÜß]{8,}$/.test(x.label)).label
     })
     const typo = label.slice(0, 4) + label.slice(5) // drop one letter
     await p.fill('#ans', typo)
@@ -217,6 +217,59 @@ log('final:', (await bob.locator('.hero h1').textContent())?.trim())
   await p.getByRole('button', { name: /^Weiter/ }).click()
   await p.getByRole('button', { name: /Nächste Aufgabe/ }).click()
   await typoRound(false)
+
+  const next = async () => {
+    await p.getByRole('button', { name: /^Weiter/ }).click()
+    await p.getByRole('button', { name: /Nächste Aufgabe/ }).click()
+    await p.waitForSelector('#ans')
+  }
+  const info = () => p.evaluate(() => {
+    const s = window.__bg.session().state
+    return { ...window.__bg.prompt(s.prompt.id), answers: window.__bg.answers(s.prompt.id) }
+  })
+
+  // English answer -> "Meinst du <deutsch>?"
+  await next()
+  {
+    const { en } = await info()
+    const [word, german] = Object.entries(en).find(([k]) => k.length >= 4 && k.length <= 12) ?? []
+    if (!word) fail('prompt has no translations')
+    await p.fill('#ans', word)
+    await p.keyboard.press('Enter')
+    await p.waitForSelector('.toast', { timeout: 3000 }).catch(() => fail(`no translation hint for "${word}"`))
+    const toast = (await p.locator('.toast b').textContent())?.trim()
+    const note = await p.locator('.toast .t-note').textContent()
+    log(`typed "${word}" → toast "Meinst du ${toast}?"`)
+    if (toast !== german || !note.includes('Englisch')) fail(`translation hint wrong: ${toast} / ${note}`)
+    await shot(p, '11-translate')
+    await p.getByRole('button', { name: /^Ja,/ }).click()
+    await p.waitForSelector('.rv', { timeout: 10000 })
+    await p.waitForTimeout(1200)
+    const sent = (await p.locator('.card .word').first().textContent())?.trim()
+    if (sent !== german) fail(`translated answer submitted as "${sent}"`)
+    log(`accepted → "${sent}"`)
+  }
+
+  // bare umbrella term -> hint, the player can refine it
+  await next()
+  {
+    const { heads, answers } = await info()
+    await p.fill('#ans', heads[0])
+    await p.keyboard.press('Enter')
+    await p.waitForSelector('.toast', { timeout: 3000 }).catch(() => fail(`no umbrella hint for "${heads[0]}"`))
+    const msg = await p.locator('.toast #mt').textContent()
+    log(`typed "${heads[0]}" → "${msg.trim()}"`)
+    if (!msg.includes('Oberbegriff')) fail('umbrella hint missing')
+    await shot(p, '12-generic')
+    await p.getByRole('button', { name: 'Genauer werden' }).click()
+    if (await p.locator('.toast').count()) await p.waitForTimeout(400)
+    if ((await p.inputValue('#ans')) !== heads[0]) fail('draft lost after "Genauer werden"')
+    const better = answers.find((a) => !a.auto && a.tier >= 3).label
+    await p.fill('#ans', better)
+    await p.keyboard.press('Enter')
+    await p.waitForSelector('.rv', { timeout: 10000 })
+    log(`refined → "${better}"`)
+  }
 }
 
 if (errors.length) fail('console errors:\n' + errors.join('\n'))

@@ -26,20 +26,35 @@ Jede Runde gibt es eine Aufgabe, z. B. **„Nenne ein Brot."** Wer nur „Brot" 
 | Geistesblitz von Mitspielern | +10 je Stimme, max. +30 |
 
 **Erkennung:** Groß-/Kleinschreibung, Umlaute (ae/ä), Artikel und Plural werden toleriert.
-**Tippfehler werden nie still korrigiert:** Ist ein Wort einem Lexikon-Begriff sehr ähnlich, fragt das Spiel beim Abgeben
-„Meinst du *Pumpernickel*?". Mit „Ja" wird der Lexikon-Begriff abgegeben, mit „Nein" das Wort genau so, wie es getippt wurde
-(dann stimmt die Runde darüber ab). Läuft die Zeit ab, wird immer der getippte Text abgegeben.
+**Prüfung beim Abgeben – nichts wird still verändert.** Beim Absenden schaut das Spiel, ob die Antwort
+- **Englisch** ist („cheese" → „Meinst du *Käse*?"),
+- einen **Tippfehler** hat („Pumpernikel" → „Meinst du *Pumpernickel*?"),
+- **nur der Oberbegriff** ist („Brot" bringt 3 Punkte – „Genauer werden" oder „So abgeben"),
+- **gar kein Wort** ist („xqzt").
+
+Der Spieler entscheidet: „Ja" gibt den Vorschlag ab, „Nein"/„So abgeben" das Wort genau so, wie es getippt wurde.
+Läuft die Zeit ab, wird immer der getippte Text abgegeben.
 Zusammensetzungen, die auf einen bekannten Begriff enden („Kürbiskern-Vollkornbrot"), gelten als eigene
 Wortschöpfung (mind. „Selten"), solange die Mehrheit nicht widerspricht. Begriffe, die nicht im Lexikon stehen,
 zählen als „Rar", wenn die Mehrheit zustimmt. Eigene Antworten kann man weder bewerten noch mit Geistesblitzen versehen.
 
-Das Lexikon (`src/lib/data/lexikon-*.ts`) enthält 36 Aufgaben aus 9 Themen mit insgesamt über 4.000 eingestuften Begriffen
-und ist als einfache Textliste leicht erweiterbar:
+**Wörterbuch.** Kern ist das handkuratierte Lexikon (`src/lib/data/lexikon-*.ts`): 36 Aufgaben aus 9 Themen mit über
+4.000 eingestuften Begriffen, als einfache Textliste leicht erweiterbar:
 
 ```
 # id | kategorie | Aufgabe | Hinweis | Oberbegriffe
 Vollkornbrot=1; Pumpernickel=3; Vinschgauer/Vinschger=5!
 ```
+
+Dazu kommt ein **erweitertes Wörterbuch** (`src/lib/data/generated.json`, rund 13.500 weitere Begriffe, Beugungsformen
+und 6.600 englische Übersetzungen), erzeugt mit `scripts/build-lexicon.py` aus offenen Daten:
+Unterbegriffe aus [ConceptNet 5.7](https://conceptnet.io) (u. a. aus dem deutschen Wiktionary), die Seltenheitsstufe
+aus der Worthäufigkeit von [wordfreq](https://github.com/rspeer/wordfreq). Mehrdeutige Treffer werden gefiltert
+(z. B. „Organ → Reichstag"). Kuratierte Einträge haben immer Vorrang; Wörter aus dem erweiterten Wörterbuch sind
+höchstens „Rar" und zählen, solange die Runde nicht mehrheitlich widerspricht.
+
+Beide Datenquellen stehen unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); `generated.json` wird
+unter derselben Lizenz weitergegeben.
 
 ## Peer-to-Peer-Architektur
 
@@ -101,4 +116,5 @@ src/
   components/    Home · Lobby · Question · Reveal · Scores · Final · RarityLadder · TopBar
 tests/           Vitest
 scripts/e2e.mjs  Playwright-Mehrspieler-Test
+scripts/build-lexicon.py  erzeugt das erweiterte Wörterbuch (ConceptNet + wordfreq)
 ```

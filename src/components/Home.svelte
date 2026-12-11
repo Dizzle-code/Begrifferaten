@@ -140,6 +140,11 @@
     <p class="fine mute">
       Direkte Verbindung zwischen euren Geräten – ohne Spielserver und ohne Konto.
     </p>
+    <p class="fine mute credit">
+      Erweitertes Wörterbuch: <a href="https://conceptnet.io" target="_blank" rel="noopener">ConceptNet</a> und
+      <a href="https://github.com/rspeer/wordfreq" target="_blank" rel="noopener">wordfreq</a>,
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.
+    </p>
   </section>
 </main>
 
@@ -171,6 +176,8 @@
   .join { margin-bottom: 16px; }
   .code { font: 700 28px/1 var(--display); letter-spacing: 0.3em; text-transform: uppercase; text-align: center; height: 64px; }
   .actions { display: grid; gap: 10px; }
+  .credit { font-size: 13px; margin-top: 4px; }
+  .credit a { color: inherit; }
   .link {
     background: none; border: 0; min-height: 44px; font-weight: 600; color: var(--blue); cursor: pointer;
     text-decoration: underline; text-underline-offset: 4px;

@@ -116,7 +116,7 @@ export function adoptState(pub: PublicState, newHostId: string, now: number): Ho
 
 /** Entries the room can vote on. */
 export const votable = (e: RevealEntry) =>
-  e.status === 'unknown' || e.status === 'compound'
+  e.status === 'unknown' || e.status === 'compound' || e.status === 'auto'
 
 const connected = (p: PublicState) => p.players.filter((x) => x.connected)
 const player = (p: PublicState, id: string) => p.players.find((x) => x.id === id)
@@ -186,7 +186,7 @@ function endQuestion(hs: HostState, now: number) {
     }
     const m = matchAnswer(def, a.text)
     const status =
-      m.kind === 'exact' ? 'valid'
+      m.kind === 'exact' ? (m.auto ? 'auto' : 'valid')
       : m.kind === 'invalid' ? 'invalid'
       : m.kind
     entries.push({
@@ -205,7 +205,7 @@ function endQuestion(hs: HostState, now: number) {
   p.entries = entries
   // Show what else would have counted: rare and cool ones first.
   const given = new Set(entries.map((e) => e.key))
-  const rest = def.answers.filter((a) => !given.has(a.keys[0]))
+  const rest = def.answers.filter((a) => !a.auto && !given.has(a.keys[0]))
   const pick = (f: (t: (typeof rest)[number]) => boolean, n: number) =>
     shuffle(rest.filter(f), Math.random).slice(0, n)
   const missed: MissedAnswer[] = [

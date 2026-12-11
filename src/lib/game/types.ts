@@ -9,6 +9,8 @@ export interface AnswerDef {
   tier: Tier
   /** Curated "Glanzstück": especially creative / cool. */
   cool: boolean
+  /** From the extended open-data dictionary, not hand-curated: the room may veto it. */
+  auto?: boolean
 }
 
 export interface PromptDef {
@@ -21,6 +23,8 @@ export interface PromptDef {
   /** Normalised umbrella terms ("brot"): valid but worth almost nothing. */
   heads: string[]
   answers: AnswerDef[]
+  /** Normalised English word -> German label, for the "Meinst du …?" translation hint. */
+  en?: Record<string, string>
 }
 
 export type CategoryId =
@@ -59,13 +63,14 @@ export interface Player {
 
 /**
  * valid    – curated answer
+ * auto     – found in the extended dictionary (accepted unless vetoed)
  * generic  – the umbrella term itself
  * compound – unlisted compound of a known word (accepted unless vetoed)
  * unknown  – not in the lexicon, the room votes
  * invalid  – nonsense / empty
  * none     – no answer given
  */
-export type EntryStatus = 'valid' | 'generic' | 'compound' | 'unknown' | 'invalid' | 'none'
+export type EntryStatus = 'valid' | 'auto' | 'generic' | 'compound' | 'unknown' | 'invalid' | 'none'
 
 export interface RevealEntry {
   playerId: string
@@ -80,7 +85,7 @@ export interface RevealEntry {
   status: EntryStatus
   /** Fraction of the answer time that was left (0..1). */
   left: number
-  /** playerId -> accept? (for status "unknown" and "compound"). */
+  /** playerId -> accept? (for status "unknown", "compound" and "auto"). */
   votes: Record<string, boolean>
   /** playerIds awarding a "Geistesblitz". */
   sparks: string[]

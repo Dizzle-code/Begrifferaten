@@ -61,6 +61,7 @@
       case 'none': return 'Keine Antwort'
       case 'invalid': return 'Kein gültiges Wort'
       case 'generic': return 'Nur der Oberbegriff'
+      case 'auto': return isAccepted(e) ? `${TIER_NAMES[e.tier as Tier]} · aus dem Wörterbuch – gilt, solange keiner widerspricht` : 'Von der Runde abgelehnt'
       case 'compound': return isAccepted(e) ? 'Eigene Wortschöpfung – gilt, solange keiner widerspricht' : 'Von der Runde abgelehnt'
       case 'unknown': {
         if (isAccepted(e)) return 'Nicht im Lexikon – von der Runde anerkannt'

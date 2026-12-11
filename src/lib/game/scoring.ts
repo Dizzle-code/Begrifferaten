@@ -41,6 +41,7 @@ export function isAccepted(e: RevealEntry): boolean {
     case 'generic':
     case 'valid':
       return true
+    case 'auto':
     case 'compound': {
       const { yes, no } = tally(e)
       return no <= yes // accepted unless the room objects by majority
