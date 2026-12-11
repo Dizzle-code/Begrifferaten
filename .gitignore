@@ -7,3 +7,4 @@ android/app/build
 android/.gradle
 ios/App/Pods
 test-results
+apk

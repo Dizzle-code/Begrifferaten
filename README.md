@@ -66,8 +66,11 @@ npm run cap:android   # baut, synchronisiert und öffnet Android Studio
 npm run cap:ios       # baut, synchronisiert und öffnet Xcode
 ```
 
+**Fertiges APK**: Der Workflow `.github/workflows/android.yml` baut bei jedem Push ein Debug-APK und stellt es
+unter *Releases → android-latest* zum Download bereit (Installation aus unbekannten Quellen erlauben).
+
 Für Einladungslinks aus den nativen Apps die öffentliche Web-Adresse setzen: `VITE_PUBLIC_URL=https://… npm run build`
-(ohne diese Angabe teilt die App nur den Raumcode).
+(ohne diese Angabe teilt die App nur den Raumcode; im APK-Workflow über die Repository-Variable `PUBLIC_URL`).
 
 ## Entwicklung
 
