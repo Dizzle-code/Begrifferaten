@@ -88,7 +88,8 @@ npm run cap:ios       # baut, synchronisiert und öffnet Xcode
 unter *Releases → android-latest* zum Download bereit (Installation aus unbekannten Quellen erlauben).
 
 Für Einladungslinks aus den nativen Apps die öffentliche Web-Adresse setzen: `VITE_PUBLIC_URL=https://… npm run build`
-(ohne diese Angabe teilt die App nur den Raumcode; im APK-Workflow über die Repository-Variable `PUBLIC_URL`).
+(ohne diese Angabe teilt die App nur den Raumcode). Der APK-Workflow nimmt die Repository-Variable `PUBLIC_URL`,
+sonst die GitHub-Pages-Adresse https://dizzle-code.github.io/Begrifferaten/.
 
 ## Entwicklung
 
@@ -103,7 +104,8 @@ npm run build && npm run e2e   # Browser-Test mit 3 Spielern inkl. Gastgeber-Aus
 Mit `?net=local` in der URL sprechen Browser-Tabs über einen `BroadcastChannel` statt WebRTC miteinander –
 praktisch, um eine Partie mit mehreren Tabs auf einem Rechner zu testen.
 
-**Deployment**: Der Workflow `.github/workflows/ci.yml` testet jeden Push und veröffentlicht `main` auf GitHub Pages
+**Deployment**: Der Workflow `.github/workflows/ci.yml` testet jeden Push und veröffentlicht den Standard-Branch auf GitHub Pages
+(https://dizzle-code.github.io/Begrifferaten/)
 (in den Repository-Einstellungen unter *Pages → Source* „GitHub Actions" wählen).
 
 ## Projektstruktur

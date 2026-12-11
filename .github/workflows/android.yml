@@ -27,7 +27,8 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          # invite links from the app open the GitHub Pages site (override with the PUBLIC_URL variable)
+          VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL || 'https://dizzle-code.github.io/Begrifferaten/' }}
       - run: npx cap sync android
 
       - uses: actions/setup-java@v5
