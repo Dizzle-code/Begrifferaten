@@ -119,7 +119,7 @@
           <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>Nein, so abgeben</button>
         </div>
         <p class="t-note mute">
-          {#if hint.kind === 'translate'}„{hint.typed}" ist Englisch – gesucht sind deutsche Begriffe.
+          {#if hint.kind === 'translate'}„{hint.typed}" ist Englisch – zählt auch so, auf Deutsch heißt es {label}.
           {:else}„{hint.typed}" steht nicht im Lexikon – die Runde stimmt dann darüber ab.{/if}
         </p>
       {:else if hint.kind === 'generic'}

@@ -141,9 +141,14 @@
       Direkte Verbindung zwischen euren Geräten – ohne Spielserver und ohne Konto.
     </p>
     <p class="fine mute credit">
-      Erweitertes Wörterbuch: <a href="https://conceptnet.io" target="_blank" rel="noopener">ConceptNet</a> und
-      <a href="https://github.com/rspeer/wordfreq" target="_blank" rel="noopener">wordfreq</a>,
-      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.
+      Erweitertes Wörterbuch:
+      <a href="https://en-word.net" target="_blank" rel="noopener">Open English WordNet</a>,
+      <a href="https://github.com/hdaSprachtechnologie/odenet" target="_blank" rel="noopener">OdeNet</a>,
+      <a href="https://conceptnet.io" target="_blank" rel="noopener">ConceptNet</a>,
+      <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> und
+      <a href="https://github.com/rspeer/wordfreq" target="_blank" rel="noopener">wordfreq</a>
+      (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a> /
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).
     </p>
   </section>
 </main>

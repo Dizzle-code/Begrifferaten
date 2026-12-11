@@ -269,3 +269,29 @@ describe('submit check', () => {
     expect(check(p('kaese'), 'Gouda')).toBeNull()
   })
 })
+
+describe('bigger dictionary', () => {
+  const p = (id: string) => PROMPT_BY_ID.get(id)!
+
+  it('knows brands and newer words', () => {
+    expect(matchAnswer(p('getraenk'), 'Fanta')).toMatchObject({ kind: 'exact', label: 'Fanta', tier: 1 })
+    expect(matchAnswer(p('suesses'), 'Kinder Bueno')).toMatchObject({ kind: 'exact' })
+    expect(matchAnswer(p('fahrzeug'), 'Porsche')).toMatchObject({ kind: 'exact' })
+    expect(matchAnswer(p('beruf'), 'Influencerin')).toMatchObject({ kind: 'exact', label: 'Influencer' })
+  })
+
+  it('knows small German towns, rarer the smaller they are', () => {
+    const big = matchAnswer(p('stadt'), 'Berlin')
+    const small = matchAnswer(p('stadt'), 'Herdecke')
+    expect(small.kind).toBe('exact')
+    expect(small.tier).toBeGreaterThan(big.tier)
+  })
+
+  it('counts English answers as the German word, and English-only words as they are', () => {
+    const cheese = matchAnswer(p('kaese'), 'Gouda')
+    expect(matchAnswer(p('obst'), 'apples')).toMatchObject({ kind: 'exact', label: 'Apfel', translated: true })
+    expect(matchAnswer(p('kaese'), 'cheese')).toMatchObject({ kind: 'generic', translated: true })
+    expect(cheese.translated).toBeUndefined()
+    expect(matchAnswer(p('suesses'), 'brownie')).toMatchObject({ kind: 'exact', label: 'Brownie' })
+  })
+})

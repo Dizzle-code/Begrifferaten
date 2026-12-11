@@ -46,15 +46,25 @@ zählen als „Rar", wenn die Mehrheit zustimmt. Eigene Antworten kann man weder
 Vollkornbrot=1; Pumpernickel=3; Vinschgauer/Vinschger=5!
 ```
 
-Dazu kommt ein **erweitertes Wörterbuch** (`src/lib/data/generated.json`, rund 13.500 weitere Begriffe, Beugungsformen
-und 6.600 englische Übersetzungen), erzeugt mit `scripts/build-lexicon.py` aus offenen Daten:
-Unterbegriffe aus [ConceptNet 5.7](https://conceptnet.io) (u. a. aus dem deutschen Wiktionary), die Seltenheitsstufe
-aus der Worthäufigkeit von [wordfreq](https://github.com/rspeer/wordfreq). Mehrdeutige Treffer werden gefiltert
-(z. B. „Organ → Reichstag"). Kuratierte Einträge haben immer Vorrang; Wörter aus dem erweiterten Wörterbuch sind
-höchstens „Rar" und zählen, solange die Runde nicht mehrheitlich widerspricht.
+Dazu kommen **Marken und neuere Begriffe** (`src/lib/data/marken.ts`: Fanta, Haribo, Porsche, Influencerin, Padel …)
+und ein **erweitertes Wörterbuch** (`src/lib/data/generated.json`) mit rund 34.000 weiteren Begriffen, darunter
+6.400 deutsche Orte, sowie 9.500 englischen Übersetzungen. Erzeugt wird es mit `scripts/build-lexicon.py` aus offenen Daten:
 
-Beide Datenquellen stehen unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); `generated.json` wird
-unter derselben Lizenz weitergegeben.
+- [Open English WordNet](https://en-word.net) – die vollständige Begriffshierarchie (alle Vögel, Werkzeuge, Käsesorten …),
+- [OdeNet](https://github.com/hdaSprachtechnologie/odenet) (Offenes Deutsches WordNet, aus OpenThesaurus) und
+  [ConceptNet 5.7](https://conceptnet.io) (u. a. Wiktionary) – deutsche Wörter, Beugungsformen und Übersetzungen,
+- [GeoNames](https://www.geonames.org) – deutsche Orte; je kleiner, desto seltener,
+- [wordfreq](https://github.com/rspeer/wordfreq) – Worthäufigkeit → Seltenheitsstufe.
+
+Mehrdeutige Treffer werden gefiltert (z. B. „Organ → Reichstag“). Handverlesene Einträge haben immer Vorrang;
+Wörter aus dem erweiterten Wörterbuch sind höchstens „Rar“ und zählen, solange die Runde nicht mehrheitlich widerspricht.
+
+**Englisch:** Englische Antworten zählen wie das deutsche Wort („cheese“ = Käse; der Hinweis bietet die deutsche
+Schreibweise an). Gibt es kein deutsches Wort, zählt der englische Begriff selbst („Brownie“).
+
+Lizenzen der Daten: ConceptNet, OdeNet und wordfreq [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+Open English WordNet und GeoNames [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `generated.json` wird unter
+CC BY-SA 4.0 weitergegeben.
 
 ## Peer-to-Peer-Architektur
 
@@ -118,5 +128,5 @@ src/
   components/    Home · Lobby · Question · Reveal · Scores · Final · RarityLadder · TopBar
 tests/           Vitest
 scripts/e2e.mjs  Playwright-Mehrspieler-Test
-scripts/build-lexicon.py  erzeugt das erweiterte Wörterbuch (ConceptNet + wordfreq)
+scripts/build-lexicon.py  erzeugt das erweiterte Wörterbuch (WordNet, OdeNet, ConceptNet, GeoNames, wordfreq)
 ```

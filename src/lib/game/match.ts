@@ -23,6 +23,8 @@ export interface MatchResult {
   cool: boolean
   /** Matched an entry of the extended (non-curated) dictionary. */
   auto?: boolean
+  /** Typed in English, counted as the German answer ("cheese" -> Käse). */
+  translated?: boolean
 }
 
 interface Indexed {
@@ -32,6 +34,17 @@ interface Indexed {
 }
 
 const cache = new WeakMap<PromptDef, Indexed[]>()
+const byKey = new WeakMap<PromptDef, Map<string, Indexed>>()
+
+function lookup(p: PromptDef, key: string): Indexed | undefined {
+  let m = byKey.get(p)
+  if (!m) {
+    m = new Map()
+    for (const e of index(p)) if (!m.has(e.key)) m.set(e.key, e)
+    byKey.set(p, m)
+  }
+  return m.get(key)
+}
 
 function index(p: PromptDef): Indexed[] {
   let idx = cache.get(p)
@@ -72,7 +85,8 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
   const n = normalize(raw)
   const idx = index(prompt)
   // 1) exact key (curated answers win, even short ones like "BH" or "LKW")
-  if (n) for (const e of idx) if (e.key === n) return result('exact', e.def)
+  const hit = n ? lookup(prompt, n) : undefined
+  if (hit) return result('exact', hit.def)
   if (!plausible(raw)) return { kind: 'invalid', key: n || '-', tier: 0, cool: false }
 
   // 2) the umbrella term
@@ -84,6 +98,16 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
   // 3) inflection (plural etc.)
   const s = stem(n)
   for (const e of idx) if (e.stem === s) return result('exact', e.def)
+  // 3b) English word for a known answer: counts as the German one ("cheese" -> Käse)
+  const de = translate(prompt, raw)
+  if (de) {
+    const k = normalize(de)
+    if (heads.includes(k)) {
+      return { kind: 'generic', key: 'oberbegriff', label: capitalise(de), tier: 0, cool: false, translated: true }
+    }
+    const e = lookup(prompt, k)
+    if (e) return result('exact', e.def, { translated: true })
+  }
   // 4) almost a lexicon word (typo kept on purpose): never auto-accept, the room votes
   if (nearest(prompt, n)) return { kind: 'unknown', key: n, label: capitalise(raw), tier: 0, cool: false }
   // 5) compound: "<modifier><known answer>" or "<modifier><umbrella term>"
@@ -115,7 +139,7 @@ export function suggest(prompt: PromptDef, raw: string): string | null {
 
 /** What the submit check found – the player decides, nothing is changed silently. */
 export type Check =
-  /** English word with a known German counterpart ("cheese" -> "Käse"). */
+  /** English word with a known German counterpart ("cheese" -> "Käse"); counts either way. */
   | { kind: 'translate'; label: string; typed: string }
   /** Almost a lexicon word. */
   | { kind: 'typo'; label: string; typed: string }
@@ -128,10 +152,9 @@ export type Check =
 export function check(prompt: PromptDef, raw: string): Check | null {
   const typed = raw.trim()
   const m = matchAnswer(prompt, typed)
+  if (m.translated && m.label) return { kind: 'translate', label: m.label, typed }
   if (m.kind === 'exact') return null
   if (m.kind === 'invalid') return { kind: 'invalid', typed }
-  const de = translate(prompt, typed)
-  if (de && normalize(de) !== normalize(typed)) return { kind: 'translate', label: de, typed }
   if (m.kind === 'generic') return { kind: 'generic', typed }
   if (m.kind === 'unknown') {
     const near = nearest(prompt, normalize(typed))
