@@ -7,6 +7,9 @@ Sources:
   * Open English WordNet 2024 (CC BY 4.0): the complete English hierarchy of things.
   * OdeNet, Open German WordNet (CC BY-SA 4.0): German words for WordNet concepts (via ILI).
   * GeoNames via the npm package all-the-cities (CC BY 4.0): German places with population.
+  * German Wiktionary via wiktextract/kaikki.org (CC BY-SA 4.0): "Unterbegriffe" of German nouns.
+  * OpenThesaurus (CC BY-SA 4.0): German synsets with "Oberbegriff" links.
+  * Wikidata (CC0): members of the classes in scripts/wikidata-classes.json, with popularity.
   * wordfreq (CC BY-SA 4.0): word frequencies -> rarity tier.
 
 Usage:
@@ -17,7 +20,9 @@ Usage:
   git clone --depth 1 https://github.com/hdaSprachtechnologie/odenet   # odenet/odenet/wordnet/deWordNet.xml
   npm pack all-the-cities && tar xzf all-the-cities-*.tgz && python3 scripts/decode-cities.py package/cities.pbf de-cities.json
   pip install wordfreq
-  python3 scripts/build-lexicon.py de.tsv english-wordnet-2024.xml.gz odenet/odenet/wordnet/deWordNet.xml de-cities.json
+  python3 scripts/fetch-sources.py src   # Wiktionary, OpenThesaurus, Wikidata (~30-60 min, mostly Wikidata)
+  python3 scripts/build-lexicon.py de.tsv english-wordnet-2024.xml.gz odenet/odenet/wordnet/deWordNet.xml de-cities.json \
+    src/de-wiktionary.jsonl.gz src/openthesaurus.json.gz src/wikidata.json.gz
 """
 import json
 import re
@@ -67,6 +72,7 @@ ROOTS = {
 # Obvious figurative / off-topic hyponyms seen in the data.
 BLOCK = {
     'brot': {'gnadenbrot', 'backware', 'brotkrume', 'brotrinde', 'brotkanten', 'abendbrot', 'pausenbrot', 'butterbrot', 'schulbrot', 'aufstrichbrot', 'frühstücksbrot', 'stulle', 'bemme', 'schnitte', 'brotzeit', 'leib', 'laib', 'kanten', 'knust', 'scherzl', 'ranft', 'brotlaib', 'johannisbrot', 'hasenbrot', 'fettbrot'},
+    'maerchen': {'defekthexe', 'trennhexe', 'putzfee', 'traummann', 'kuechenfee', 'gluecksfee', 'zahnfee'},
 }
 GENERIC_BLOCK = {'gegenstand', 'ding', 'sache', 'objekt', 'lebewesen', 'tier', 'pflanze', 'mensch', 'person', 'stoff', 'material', 'produkt', 'gerät', 'mittel', 'begriff', 'name', 'wort', 'teil', 'art', 'sorte', 'form', 'typ'}
 
@@ -442,7 +448,234 @@ def add_cities(path, known, stems, heads, added, english_names):
         added[k] = [name, tier, []]
 
 
-def main(tsv: str, oewn: str = None, odenet: str = None, cities: str = None):
+# ----------------------------------------------- German Wiktionary, OpenThesaurus, Wikidata
+
+# German root words per prompt: their "Unterbegriffe" (Wiktionary) and hyponym synsets
+# (OpenThesaurus) count. Ambiguous roots ("Gericht": dish / court) are resolved
+# automatically: only senses whose sub-terms overlap the curated answers are followed.
+DE_ROOTS = {
+    'brot': ['Brot', 'Brotsorte', 'Weißbrot', 'Vollkornbrot', 'Fladenbrot'],
+    'fruehstueck': ['Gebäck', 'Backware', 'Brötchen', 'Kleingebäck', 'Feingebäck', 'Kuchen', 'Hefegebäck'],
+    'gemuese': ['Gemüse', 'Kohl', 'Salat', 'Hülsenfrucht', 'Wurzelgemüse', 'Blattgemüse', 'Kürbis', 'Zwiebel'],
+    'obst': ['Obst', 'Frucht', 'Beere', 'Zitrusfrucht', 'Steinobst', 'Kernobst', 'Südfrucht', 'Apfel', 'Birne'],
+    'kaese': ['Käse', 'Käsesorte', 'Hartkäse', 'Weichkäse', 'Frischkäse', 'Schnittkäse'],
+    'getraenk': ['Getränk', 'Cocktail', 'Bier', 'Wein', 'Spirituose', 'Schnaps', 'Likör', 'Saft', 'Tee', 'Limonade', 'Heißgetränk', 'Erfrischungsgetränk', 'Mischgetränk', 'Kaffeegetränk', 'Weinsorte', 'Rebsorte', 'Biersorte', 'Aperitif', 'Longdrink', 'Branntwein', 'Brand', 'Whisky', 'Schaumwein', 'Bitter', 'Kräuterlikör', 'Mixgetränk', 'Kaltgetränk', 'Milchgetränk'],
+    'gewuerz': ['Gewürz', 'Küchenkraut', 'Kraut', 'Gewürzmischung', 'Würzmittel'],
+    'suesses': ['Süßigkeit', 'Süßware', 'Bonbon', 'Praline', 'Schokolade', 'Konfekt', 'Lutscher', 'Gummibonbon', 'Fruchtgummi', 'Lakritz', 'Keks', 'Plätzchen', 'Weihnachtsgebäck', 'Dessert', 'Nachtisch', 'Süßspeise', 'Eis', 'Speiseeis', 'Gebäck', 'Kuchen', 'Torte', 'Konditorware'],
+    'gericht': ['Gericht', 'Speise', 'Suppe', 'Eintopf', 'Auflauf', 'Hauptgericht', 'Nachspeise', 'Mehlspeise', 'Wurst', 'Knödel', 'Fischgericht', 'Fleischgericht', 'Hering', 'Hackfleisch', 'Kartoffelgericht', 'Nudelgericht', 'Eiergericht', 'Hausmannskost', 'Imbiss', 'Salat', 'Pfannkuchen', 'Klops'],
+    'saeugetier': ['Säugetier', 'Raubtier', 'Nagetier', 'Huftier', 'Paarhufer', 'Unpaarhufer', 'Affe', 'Menschenaffe', 'Wal', 'Robbe', 'Fledermaus', 'Beuteltier', 'Katze', 'Hund', 'Bär', 'Marder', 'Hirsch', 'Antilope', 'Rind', 'Schaf', 'Ziege', 'Pferd', 'Maus', 'Ratte'],
+    'vogel': ['Vogel', 'Singvogel', 'Greifvogel', 'Raubvogel', 'Wasservogel', 'Watvogel', 'Seevogel', 'Eule', 'Papagei', 'Specht', 'Taube', 'Ente', 'Gans', 'Huhn', 'Möwe', 'Reiher', 'Falke', 'Adler', 'Fink', 'Meise', 'Drossel'],
+    'meerestier': ['Meerestier', 'Fisch', 'Meeresfisch', 'Hai', 'Rochen', 'Wal', 'Delfin', 'Robbe', 'Krebs', 'Krebstier', 'Muschel', 'Schnecke', 'Tintenfisch', 'Qualle', 'Koralle', 'Seestern', 'Plattfisch', 'Krabbe', 'Garnele'],
+    'insekt': ['Insekt', 'Käfer', 'Schmetterling', 'Falter', 'Nachtfalter', 'Fliege', 'Mücke', 'Biene', 'Wespe', 'Hummel', 'Ameise', 'Heuschrecke', 'Libelle', 'Wanze', 'Laus', 'Zikade', 'Schabe', 'Motte'],
+    'hunderasse': ['Hunderasse', 'Jagdhund', 'Hütehund', 'Terrier', 'Schäferhund', 'Windhund', 'Spitz', 'Pudel', 'Dackel', 'Schnauzer', 'Pinscher', 'Spaniel', 'Retriever', 'Bracke', 'Molosser'],
+    'baum': ['Baum', 'Laubbaum', 'Nadelbaum', 'Obstbaum', 'Eiche', 'Kiefer', 'Ahorn', 'Palme', 'Tanne', 'Fichte', 'Linde', 'Pappel', 'Weide', 'Birke', 'Buche', 'Ulme', 'Esche', 'Zeder', 'Zypresse'],
+    'blume': ['Blume', 'Zierpflanze', 'Schnittblume', 'Frühblüher', 'Rose', 'Lilie', 'Tulpe', 'Orchidee', 'Nelke', 'Veilchen', 'Primel', 'Glockenblume', 'Aster', 'Dahlie', 'Iris', 'Narzisse', 'Mohn'],
+    'wetter': ['Wetterphänomen', 'Wetter', 'Niederschlag', 'Wind', 'Sturm', 'Wolke', 'Regen', 'Schnee', 'Nebel', 'Gewitter', 'Unwetter', 'Wirbelsturm', 'Hagel', 'Frost', 'Hitze'],
+    'gestein': ['Gestein', 'Mineral', 'Edelstein', 'Halbedelstein', 'Schmuckstein', 'Erz', 'Sedimentgestein', 'Magmatit', 'Metamorphit', 'Kristall', 'Quarz', 'Granit', 'Kalkstein', 'Sandstein'],
+    'werkzeug': ['Werkzeug', 'Handwerkzeug', 'Elektrowerkzeug', 'Hammer', 'Säge', 'Zange', 'Schraubendreher', 'Schraubenschlüssel', 'Bohrer', 'Feile', 'Meißel', 'Beil', 'Axt', 'Messer', 'Hobel', 'Messwerkzeug', 'Gartengerät', 'Gartenwerkzeug'],
+    'kueche': ['Küchengerät', 'Küchenutensil', 'Küchenmaschine', 'Geschirr', 'Besteck', 'Topf', 'Pfanne', 'Küchenmesser', 'Schüssel', 'Kochgeschirr', 'Backform', 'Löffel', 'Gabel', 'Teller', 'Tasse', 'Glas', 'Kanne', 'Sieb', 'Reibe'],
+    'kleidung': ['Kleidung', 'Kleidungsstück', 'Oberbekleidung', 'Unterwäsche', 'Hose', 'Hemd', 'Bluse', 'Rock', 'Kleid', 'Mantel', 'Jacke', 'Pullover', 'Schuh', 'Stiefel', 'Kopfbedeckung', 'Hut', 'Mütze', 'Strumpf', 'Socke', 'Handschuh', 'Schal', 'Tracht', 'Uniform', 'Anzug', 'Badebekleidung'],
+    'moebel': ['Möbel', 'Möbelstück', 'Sitzmöbel', 'Stuhl', 'Sessel', 'Sofa', 'Tisch', 'Schrank', 'Bett', 'Regal', 'Kommode', 'Bank', 'Hocker', 'Liege', 'Gartenmöbel', 'Büromöbel'],
+    'instrument': ['Musikinstrument', 'Instrument', 'Saiteninstrument', 'Streichinstrument', 'Zupfinstrument', 'Blasinstrument', 'Holzblasinstrument', 'Blechblasinstrument', 'Schlaginstrument', 'Tasteninstrument', 'Trommel', 'Gitarre', 'Flöte', 'Horn', 'Laute', 'Zither', 'Orgel', 'Harfe'],
+    'beruf': ['Beruf', 'Handwerker', 'Handwerksberuf', 'Lehrberuf', 'Arzt', 'Facharzt', 'Ingenieur', 'Lehrer', 'Künstler', 'Musiker', 'Wissenschaftler', 'Kaufmann', 'Techniker', 'Beamter', 'Fahrer', 'Händler', 'Arbeiter', 'Pfleger'],
+    'sportart': ['Sportart', 'Sport', 'Ballsport', 'Ballspiel', 'Wassersport', 'Kampfsport', 'Kampfkunst', 'Wintersport', 'Leichtathletik', 'Motorsport', 'Radsport', 'Turnen', 'Schwimmen', 'Rückschlagspiel', 'Mannschaftssport', 'Extremsport', 'Trendsportart', 'Reitsport', 'Schießsport'],
+    'fluss': ['Fluss', 'Strom', 'Nebenfluss'],
+    'maerchen': ['Fabelwesen', 'Märchenfigur', 'Sagengestalt', 'Mischwesen', 'Drache', 'Zwerg', 'Riese', 'Hexe', 'Fee', 'Kobold', 'Elfe', 'Dämon', 'Gottheit', 'Nymphe', 'Ungeheuer', 'Monster'],
+    'tanz': ['Tanz', 'Gesellschaftstanz', 'Volkstanz', 'Standardtanz', 'Lateinamerikanischer Tanz', 'Paartanz', 'Hoftanz', 'Modetanz', 'Reigen'],
+    'spiel': ['Brettspiel', 'Kartenspiel', 'Gesellschaftsspiel', 'Würfelspiel', 'Glücksspiel', 'Strategiespiel', 'Legespiel', 'Partyspiel', 'Kinderspiel', 'Geschicklichkeitsspiel', 'Ratespiel', 'Denkspiel', 'Spiel'],
+    'himmel': ['Himmelskörper', 'Planet', 'Zwergplanet', 'Stern', 'Sternbild', 'Komet', 'Mond', 'Galaxie', 'Nebel', 'Asteroid', 'Meteor', 'Himmelserscheinung'],
+    'koerper': ['Körperteil', 'Organ', 'Knochen', 'Muskel', 'Drüse', 'Gelenk', 'Sinnesorgan', 'Gliedmaße', 'Blutgefäß', 'Nerv', 'Zahn', 'Finger', 'Gehirn', 'Darm', 'Haut'],
+    'farbe': ['Farbe', 'Farbton', 'Rot', 'Blau', 'Grün', 'Gelb', 'Braun', 'Grau', 'Violett', 'Orange', 'Rosa', 'Weiß', 'Schwarz', 'Pastellfarbe'],
+    'fahrzeug': ['Fahrzeug', 'Kraftfahrzeug', 'Auto', 'Personenkraftwagen', 'Lastkraftwagen', 'Nutzfahrzeug', 'Wasserfahrzeug', 'Schiff', 'Boot', 'Luftfahrzeug', 'Flugzeug', 'Hubschrauber', 'Schienenfahrzeug', 'Zug', 'Straßenbahn', 'Fahrrad', 'Motorrad', 'Kutsche', 'Wagen', 'Bus', 'Raumfahrzeug', 'Militärfahrzeug', 'Einsatzfahrzeug', 'Baumaschine'],
+    'land': [],
+    'stadt': [],
+    'element': [],
+}
+# Never offered, whatever a source says (slurs and the like).
+OFFENSIVE = {'negerkuss', 'mohrenkopf', 'negerbrot', 'zigeunerschnitzel', 'zigeunersosse', 'zigeunersauce',
+             'zigeunerspiess', 'mohrenkuss', 'mohr', 'neger', 'zigeuner', 'eskimo', 'eskimokuss', 'kaffer',
+             'hottentotte', 'judensau', 'nafri', 'kanake', 'schlitzauge', 'bimbo', 'krueppel', 'spast', 'mongo'}
+OT_BAD_LEVELS = {'vulgär', 'derb'}
+SENSE_NUM = re.compile(r'(\d+)')
+
+
+def senses(si):
+    """'1, 2' / '1–3' / '2a' -> {'1', '2', '3'}; None -> {'?'}"""
+    if not si:
+        return {'?'}
+    out = set()
+    for part in re.split(r'[,;]', str(si)):
+        nums = [int(n) for n in SENSE_NUM.findall(part)]
+        if len(nums) == 2 and re.search(r'[–-]', part):
+            out.update(str(n) for n in range(nums[0], nums[1] + 1))
+        elif nums:
+            out.add(str(nums[0]))
+    return out or {'?'}
+
+
+class Wiktionary:
+    """German Wiktionary entries; homographs ("Export": trade / Exportbier) stay separate."""
+
+    def __init__(self, path):
+        import gzip
+        self.recs = defaultdict(list)  # word -> [{'hypo': {sense: children}, 'hyper': {parent: senses}, 'n': senses}]
+        for line in gzip.open(path, 'rt', encoding='utf-8'):
+            e = json.loads(line)
+            hypo, hyper = defaultdict(set), defaultdict(set)
+            for h in e['hypo']:
+                c, si = (h, None) if isinstance(h, str) else h
+                for sn in senses(si):
+                    hypo[sn].add(c)
+            for h in e['hyper']:
+                p, si = (h, None) if isinstance(h, str) else h
+                hyper[p] |= senses(si)
+            self.recs[e['w']].append({'hypo': hypo, 'hyper': hyper, 'n': max(1, len(e.get('si') or ()))})
+
+    def groups(self, w, parent, target):
+        """(children) groups of w whose meaning belongs to the prompt."""
+        recs = self.recs.get(w, ())
+        if len(recs) == 1 and recs[0]['n'] <= 1:
+            return list(recs[0]['hypo'].values())  # unambiguous word
+        if parent is not None:
+            # deeper down only senses that name their parent as "Oberbegriff"
+            out = []
+            for r in recs:
+                ok = r['hyper'].get(parent, set())
+                if r['n'] <= 1 and parent in r['hyper']:
+                    ok = set(r['hypo'])
+                out += [cs for sn, cs in r['hypo'].items() if sn in ok and sn != '?' or (r['n'] <= 1 and parent in r['hyper'])]
+            return out
+        cand = [cs for r in recs for sn, cs in r['hypo'].items() if sn != '?' or r['n'] <= 1]
+        fit = [len({normalize(x) for x in cs} & target) for cs in cand]
+        ok = [cs for cs, n in zip(cand, fit) if n >= 2]
+        if not ok and fit and max(fit) >= 1:
+            ok = [cand[fit.index(max(fit))]]
+        return ok
+
+    def closure(self, roots, target, depth=4):
+        """Hyponyms of the roots, following only senses that fit the prompt."""
+        target = frozenset(target)
+        out, seen = [], set()
+        front = [(r, None) for r in roots]
+        for d in range(depth):
+            nxt = []
+            for w, parent in front:
+                for cs in self.groups(w, parent, target):
+                    for c in sorted(cs):
+                        if c in seen or c in roots:
+                            continue
+                        seen.add(c)
+                        out.append(c)
+                        nxt.append((c, w))
+            front = nxt
+        return out
+
+
+class OpenThesaurus:
+    def __init__(self, path):
+        import gzip
+        raw = json.load(gzip.open(path, 'rt', encoding='utf-8'))
+        rows = lambda t: [dict(zip(raw[t]['cols'], r)) for r in raw[t]['rows']]
+        visible = {s['id'] for s in rows('synset') if s['is_visible']}
+        levels = {l['id']: l['level_name'] for l in rows('term_level')}
+        self.synsets_of = defaultdict(set)
+        self.words = defaultdict(list)
+        for t in rows('term'):
+            if t['synset_id'] in visible and levels.get(t['level_id']) not in OT_BAD_LEVELS:
+                self.synsets_of[t['word']].add(t['synset_id'])
+                self.words[t['synset_id']].append(t['word'])
+        kinds = {l['id']: l['link_name'] for l in rows('link_type')}
+        self.down = defaultdict(set)
+        for l in rows('synset_link'):
+            if kinds.get(l['link_type_id']) == 'Oberbegriff':
+                self.down[l['target_synset_id']].add(l['synset_id'])
+
+    def below(self, sid, depth=2):
+        seen, front = set(), {sid}
+        for _ in range(depth):
+            nxt = set()
+            for s in front:
+                for c in self.down[s]:
+                    if c not in seen:
+                        seen.add(c)
+                        nxt.add(c)
+            front = nxt
+        return seen
+
+    def closure(self, roots, target):
+        out = []
+        for r in roots:
+            cands = sorted(self.synsets_of.get(r, ()))
+            for sid in cands:
+                sub = self.below(sid)
+                ws = [w for s in sorted(sub) for w in self.words[s]]
+                fit = len({normalize(w) for w in ws} & target)
+                if fit >= 2 or (len(cands) == 1 and fit >= 1):
+                    out.extend(ws)
+        return list(dict.fromkeys(out))
+
+
+def links_tier(n: int) -> int:
+    return 1 if n >= 120 else 2 if n >= 50 else 3 if n >= 15 else 4
+
+
+def add_open_de(pid, wk, ot, wd, known, stems, heads, added, en_extra, counts):
+    """Wiktionary + OpenThesaurus + Wikidata members of the prompt's category."""
+    block = BLOCK.get(pid, set()) | GENERIC_BLOCK | OFFENSIVE
+    vocab = {k for k in set(known) | heads if len(k) >= 3}
+    target = set(known) | heads
+
+    def take(t, tier=None, strict=True):
+        t = t.strip()
+        if pid == 'farbe' and t[:1].islower() and ' ' not in t:
+            t = t[:1].upper() + t[1:]
+        if not good_term(t) or (t[0].islower() and ' ' not in t) or BINOMIAL.match(t):
+            return None
+        k = normalize(t)
+        if not k or len(k) < 3 or k in block or k in heads or any(o in k for o in OFFENSIVE if len(o) >= 5):
+            return None
+        if k in known or stem(k) in stems or k in added:
+            return None
+        z = zipf_frequency(t, 'de')
+        if strict and z >= 4.0 and not compound_of(k, vocab):
+            return None  # common word from a loose relation: more likely noise than an answer
+        if tier is None:
+            tier = tier_from_zipf(z)
+        if ' ' in t:
+            tier = max(tier, 3)
+        added[k] = [t, tier, []]
+        target.add(k)
+        return k
+
+    roots = DE_ROOTS.get(pid, [])
+    if wk and roots:
+        counts['wiktionary'] += sum(1 for t in wk.closure(roots, target) if take(t))
+    if ot and roots:
+        counts['openthesaurus'] += sum(1 for t in ot.closure(roots, target) if take(t))
+    for qid, it in sorted((wd or {}).get(pid, {}).items()):
+        if qid.startswith('_'):
+            continue
+        lab = it['label']
+        if 'taxon' in it:
+            if not it['dewiki'] or normalize(lab) == normalize(it['taxon']) or BINOMIAL.match(lab):
+                continue
+        elif not it['dewiki'] and it['links'] < 3:
+            continue
+        z = zipf_frequency(lab, 'de')
+        tier = min(tier_from_zipf(z) if z > 0 else 4, links_tier(it['links']))
+        k = take(lab, tier, strict=False)
+        if not k:
+            continue
+        counts['wikidata'] += 1
+        for a in it.get('alias', [])[:6]:
+            ak = normalize(a)
+            if (good_term(a) and ak and len(ak) >= 4 and ak not in known and ak not in added and ak not in heads
+                    and ak not in block and ak not in added[k][2] and not BINOMIAL.match(a)):
+                added[k][2].append(ak)
+
+
+def main(tsv: str, oewn: str = None, odenet: str = None, cities: str = None, wiktionary: str = None,
+         openthesaurus: str = None, wikidata: str = None):
     children = defaultdict(set)  # parent term -> child terms (IsA)
     forms = defaultdict(set)  # lemma -> inflected forms
     en_of = defaultdict(set)  # German term -> English terms
@@ -473,6 +706,13 @@ def main(tsv: str, oewn: str = None, odenet: str = None, cities: str = None):
             de_of_en[e.lower()].add(t)
     english_names = {normalize(e) for e in de_of_en} - set(de_spelling)
     wn = WordNets(oewn, odenet) if oewn and odenet else None
+    wk = Wiktionary(wiktionary) if wiktionary else None
+    ot = OpenThesaurus(openthesaurus) if openthesaurus else None
+    wd = None
+    if wikidata:
+        import gzip
+        wd = json.load(gzip.open(wikidata, 'rt', encoding='utf-8'))['members']
+    counts = defaultdict(int)
 
     parents = defaultdict(set)
     for p, cs in children.items():
@@ -502,6 +742,8 @@ def main(tsv: str, oewn: str = None, odenet: str = None, cities: str = None):
             add_wordnet(pid, wn, de_of_en, known, stems, heads, added, entry, en_extra, english_only)
         if cities and pid == 'stadt':
             add_cities(cities, known, stems, heads, added, english_names)
+        if wk or ot or wd:
+            add_open_de(pid, wk, ot, wd, known, stems, heads, added, en_extra, counts)
 
         # inflected forms as extra spellings (e.g. irregular plurals: Bäume -> Baum)
         all_labels = {**{k: v for k, v in known.items()}, **{k: v[0] for k, v in added.items()}}
@@ -541,7 +783,7 @@ def main(tsv: str, oewn: str = None, odenet: str = None, cities: str = None):
         stats.append((pid, len(cur['answers']), len(entry['add']), len(entry['en']), len(entry['heads'])))
 
     (DATA / 'generated.json').write_text(
-        json.dumps({'v': 1, 'source': 'ConceptNet 5.7, wordfreq, Open English WordNet, OdeNet, GeoNames (CC BY-SA 4.0 / CC BY 4.0)', 'prompts': out},
+        json.dumps({'v': 1, 'source': 'ConceptNet 5.7, wordfreq, Open English WordNet, OdeNet, Wiktionary, OpenThesaurus, Wikidata, GeoNames (CC BY-SA 4.0 / CC BY 4.0 / CC0)', 'prompts': out},
                    ensure_ascii=False, separators=(',', ':')),
         encoding='utf-8')
     tot_c = tot_a = tot_e = 0
@@ -549,6 +791,7 @@ def main(tsv: str, oewn: str = None, odenet: str = None, cities: str = None):
         tot_c += c; tot_a += a; tot_e += e
         print(f'{pid:12} curated {c:4}  +auto {a:5}  en {e:5}  subheads {h:3}')
     print(f'TOTAL curated {tot_c}  auto {tot_a}  translations {tot_e}')
+    print('from', dict(counts))
 
 
 if __name__ == '__main__':

@@ -58,6 +58,13 @@ und ein **erweitertes Wörterbuch** (`src/lib/data/generated.json`) mit rund 34.
 - [Open English WordNet](https://en-word.net) – die vollständige Begriffshierarchie (alle Vögel, Werkzeuge, Käsesorten …),
 - [OdeNet](https://github.com/hdaSprachtechnologie/odenet) (Offenes Deutsches WordNet, aus OpenThesaurus) und
   [ConceptNet 5.7](https://conceptnet.io) (u. a. Wiktionary) – deutsche Wörter, Beugungsformen und Übersetzungen,
+- [Wiktionary](https://de.wiktionary.org) (deutsche Ausgabe, über [wiktextract/kaikki.org](https://kaikki.org)) – die
+  „Unterbegriffe“ jedes deutschen Substantivs (Käse → Kefalotiri, Valbreso …); bei mehrdeutigen Wörtern („Gericht“,
+  „Boxer“, „Export“) wird nur die Bedeutung verfolgt, deren Unterbegriffe zu den handverlesenen Antworten passen,
+- [OpenThesaurus](https://www.openthesaurus.de) – deutsche Synonymgruppen mit Oberbegriff-Verknüpfungen,
+- [Wikidata](https://www.wikidata.org) – alle Mitglieder einer Klasse (Hunderassen, Käsesorten, Cocktails, Tänze,
+  Brettspiele, Säugetier- und Vogelarten mit deutschem Namen …); die Zahl der Wikipedia-Artikel zu einem Eintrag
+  bestimmt mit, wie geläufig er ist,
 - [GeoNames](https://www.geonames.org) – deutsche Orte; je kleiner, desto seltener,
 - [wordfreq](https://github.com/rspeer/wordfreq) – Worthäufigkeit → Seltenheitsstufe.
 
@@ -67,7 +74,7 @@ Wörter aus dem erweiterten Wörterbuch sind höchstens „Rar“ und zählen, s
 **Englisch:** Englische Antworten zählen wie das deutsche Wort („cheese“ = Käse; der Hinweis bietet die deutsche
 Schreibweise an). Gibt es kein deutsches Wort, zählt der englische Begriff selbst („Brownie“).
 
-Lizenzen der Daten: ConceptNet, OdeNet und wordfreq [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+Lizenzen der Daten: ConceptNet, OdeNet, Wiktionary, OpenThesaurus und wordfreq [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), Wikidata [CC0](https://creativecommons.org/publicdomain/zero/1.0/),
 Open English WordNet und GeoNames [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `generated.json` wird unter
 CC BY-SA 4.0 weitergegeben.
 
@@ -133,5 +140,6 @@ src/
   components/    Home · Lobby · Question · Reveal · Scores · Final · RarityLadder · TopBar
 tests/           Vitest
 scripts/e2e.mjs  Playwright-Mehrspieler-Test
-scripts/build-lexicon.py  erzeugt das erweiterte Wörterbuch (WordNet, OdeNet, ConceptNet, GeoNames, wordfreq)
+scripts/build-lexicon.py  erzeugt das erweiterte Wörterbuch (WordNet, OdeNet, ConceptNet, Wiktionary, OpenThesaurus, Wikidata, GeoNames, wordfreq)
+scripts/fetch-sources.py  lädt die Rohdaten von Wiktionary, OpenThesaurus und Wikidata
 ```
