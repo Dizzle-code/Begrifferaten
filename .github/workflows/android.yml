@@ -1,0 +1,63 @@
+name: Android APK
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      - run: npx cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out/Begrifferaten-$(node -p "require('./package.json').version")-${GITHUB_SHA::7}.apk"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Begrifferaten-apk
+          path: out/*.apk
+
+      - name: Publish as release "android-latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --cleanup-tag -y || true
+          gh release create android-latest out/*.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Begrifferaten APK (${GITHUB_REF_NAME}, ${GITHUB_SHA::7})" \
+            --notes "Debug-APK zum direkten Installieren auf Android (Installation aus unbekannten Quellen erlauben). Automatisch gebaut aus ${GITHUB_SHA::7}."
