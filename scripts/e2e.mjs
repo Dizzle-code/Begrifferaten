@@ -171,6 +171,44 @@ log('final:', (await bob.locator('.hero h1').textContent())?.trim())
   log('round after reload resolved')
 }
 
+// Scenario 3 (solo): a typo is never changed silently – the player is asked "Meinst du …?"
+{
+  const p = await open('Tia', 4)
+  await p.getByRole('button', { name: 'Allein üben' }).click()
+  await p.getByRole('button', { name: /Los geht/ }).click()
+  const typoRound = async (accept) => {
+    await p.waitForSelector('#ans')
+    const label = await p.evaluate(() => {
+      const s = window.__bg.session().state
+      return window.__bg.answers(s.prompt.id).find((x) => /^[A-Za-zäöüÄÖÜß]{8,}$/.test(x.label)).label
+    })
+    const typo = label.slice(0, 4) + label.slice(5) // drop one letter
+    await p.fill('#ans', typo)
+    await p.keyboard.press('Enter')
+    await p.waitForTimeout(300)
+    await shot(p, accept ? '09-toast' : '10-toast')
+    await p.waitForSelector('.toast', { timeout: 3000 }).catch(() => fail(`no suggestion for "${typo}"`))
+    const toast = (await p.locator('.toast b').textContent())?.trim()
+    log(`typed "${typo}" → toast "Meinst du ${toast}?"`)
+    if (toast !== label) fail(`suggested "${toast}" instead of "${label}"`)
+    if (await p.locator('.locked').count()) fail('answer was submitted before confirming')
+    await p.getByRole('button', { name: accept ? /^Ja,/ : /^Nein/ }).click()
+    // solo: the round resolves as soon as the only player has answered
+    await p.waitForSelector('.rv', { timeout: 10000 })
+    await p.waitForTimeout(1200)
+    const sent = (await p.locator('.card .word').first().textContent())?.trim()
+    if (sent !== (accept ? label : typo)) fail(`submitted "${sent}"`)
+    const status = await p.locator('.card .st').first().textContent()
+    log(`${accept ? 'accepted' : 'kept'} → "${sent}": ${status.trim()}`)
+    if (!accept && !status.includes('Nicht im Lexikon')) fail('kept typo must stay unknown')
+  }
+  await typoRound(true)
+  await shot(p, '08-typo-reveal')
+  await p.getByRole('button', { name: /^Weiter/ }).click()
+  await p.getByRole('button', { name: /Nächste Aufgabe/ }).click()
+  await typoRound(false)
+}
+
 if (errors.length) fail('console errors:\n' + errors.join('\n'))
 await browser.close()
 server.kill()

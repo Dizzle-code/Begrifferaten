@@ -39,12 +39,8 @@ export function tally(e: RevealEntry): VoteTally {
 export function isAccepted(e: RevealEntry): boolean {
   switch (e.status) {
     case 'generic':
+    case 'valid':
       return true
-    case 'valid': {
-      if (!e.typo) return true
-      const { yes, no } = tally(e)
-      return no <= yes // typo-corrected answers can be vetoed
-    }
     case 'compound': {
       const { yes, no } = tally(e)
       return no <= yes // accepted unless the room objects by majority

@@ -116,7 +116,7 @@ export function adoptState(pub: PublicState, newHostId: string, now: number): Ho
 
 /** Entries the room can vote on. */
 export const votable = (e: RevealEntry) =>
-  e.status === 'unknown' || e.status === 'compound' || (e.status === 'valid' && e.typo)
+  e.status === 'unknown' || e.status === 'compound'
 
 const connected = (p: PublicState) => p.players.filter((x) => x.connected)
 const player = (p: PublicState, id: string) => p.players.find((x) => x.id === id)
@@ -178,7 +178,7 @@ function endQuestion(hs: HostState, now: number) {
     if (!a) {
       if (pl.connected) {
         entries.push({
-          playerId: pl.id, text: '', key: '-' + pl.id, tier: 0, cool: false, typo: false,
+          playerId: pl.id, text: '', key: '-' + pl.id, tier: 0, cool: false,
           status: 'none', left: 0, votes: {}, sparks: []
         })
       }
@@ -186,7 +186,7 @@ function endQuestion(hs: HostState, now: number) {
     }
     const m = matchAnswer(def, a.text)
     const status =
-      m.kind === 'exact' || m.kind === 'typo' ? 'valid'
+      m.kind === 'exact' ? 'valid'
       : m.kind === 'invalid' ? 'invalid'
       : m.kind
     entries.push({
@@ -196,7 +196,6 @@ function endQuestion(hs: HostState, now: number) {
       key: status === 'invalid' ? '-' + pl.id : m.key,
       tier: m.tier,
       cool: m.cool,
-      typo: m.kind === 'typo',
       status,
       left: a.left,
       votes: {},

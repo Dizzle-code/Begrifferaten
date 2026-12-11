@@ -77,7 +77,6 @@ export interface RevealEntry {
   key: string
   tier: Tier | 0
   cool: boolean
-  typo: boolean
   status: EntryStatus
   /** Fraction of the answer time that was left (0..1). */
   left: number

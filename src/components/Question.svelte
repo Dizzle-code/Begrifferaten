@@ -2,7 +2,8 @@
   import { fly, scale } from 'svelte/transition'
   import { backOut } from 'svelte/easing'
   import type { GameSession } from '../lib/net/session.svelte'
-  import { CATEGORY_NAME } from '../lib/data'
+  import { CATEGORY_NAME, PROMPT_BY_ID } from '../lib/data'
+  import { suggest } from '../lib/game/match'
   import { clock } from '../lib/ui/clock.svelte'
   import { buzz, sound } from '../lib/ui/util'
   import Avatar from './Avatar.svelte'
@@ -24,12 +25,15 @@
   let draft = $state('')
   let input: HTMLInputElement | undefined = $state()
   let lastTick = 0
+  /** "Meinst du …?" – shown instead of silently correcting a typo. */
+  let hint = $state<{ typed: string; label: string } | null>(null)
 
   // focus the field when a new task appears
   $effect(() => {
     void s.round
     void s.deadline
     draft = ''
+    hint = null
     if (matchMedia('(pointer: fine)').matches) queueMicrotask(() => input?.focus())
   })
 
@@ -40,12 +44,26 @@
       lastTick = secs
       sound.play('tick')
     }
-    if (left < 700 && left > 0 && draft.trim()) submit()
+    // time is up: submit exactly what was typed, never a guess
+    if (left < 700 && left > 0 && draft.trim()) send(hint?.typed ?? draft.trim())
   })
 
   function submit() {
     const text = draft.trim()
     if (!text || submitted) return
+    const def = PROMPT_BY_ID.get(prompt.id)
+    const label = def ? suggest(def, text) : null
+    if (label && hint?.typed !== text) {
+      hint = { typed: text, label }
+      buzz(8)
+      return
+    }
+    send(text)
+  }
+
+  function send(text: string) {
+    if (submitted) return
+    hint = null
     session.act({ t: 'answer', round: s.round, text })
     sound.play('submit')
     buzz(18)
@@ -79,6 +97,17 @@
     <span class="mute">{done} von {here.length} fertig</span>
   </section>
 
+  <div class="dock">
+  {#if hint && !submitted}
+    <div class="toast" role="alertdialog" aria-labelledby="mt" transition:fly={{ y: 16, duration: 260, easing: backOut }}>
+      <p id="mt">Meinst du <b>{hint.label}</b>?</p>
+      <div class="t-act">
+        <button class="btn small" type="button" onclick={() => send(hint!.label)}>Ja, {hint.label}</button>
+        <button class="btn ghost small" type="button" onclick={() => send(hint!.typed)}>Nein, so abgeben</button>
+      </div>
+      <p class="t-note mute">„{hint.typed}" steht nicht im Lexikon – die Runde stimmt dann darüber ab.</p>
+    </div>
+  {/if}
   <form class="answer" onsubmit={(e) => { e.preventDefault(); submit() }}>
     {#if submitted}
       <div class="locked" in:scale={{ start: 0.92, duration: 300, easing: backOut }}>
@@ -92,6 +121,7 @@
         class="field-in"
         bind:this={input}
         bind:value={draft}
+        oninput={() => (hint = null)}
         maxlength="40"
         autocomplete="off"
         autocorrect="off"
@@ -104,6 +134,7 @@
       </button>
     {/if}
   </form>
+  </div>
 </div>
 
 <style>
@@ -120,9 +151,22 @@
   .status { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .avs { display: flex; gap: 6px; flex-wrap: wrap; }
   .status .mute { font-size: 15px; margin-left: auto; }
-  .answer {
-    position: sticky; bottom: 0; align-self: end; display: flex; gap: 10px;
+  .dock {
+    position: sticky; bottom: 0; align-self: end; display: grid; gap: 10px;
     padding: 10px 0 calc(6px + var(--safe-b)); background: linear-gradient(to top, var(--bg) 75%, transparent);
+  }
+  .toast {
+    background: var(--ink); color: var(--bg); border-radius: 20px; padding: 14px 16px; display: grid; gap: 10px;
+    box-shadow: 0 10px 30px rgb(13 15 31 / 0.25);
+  }
+  .toast p { font-size: 17px; }
+  .toast b { font-family: var(--display); color: var(--gold); }
+  .t-act { display: flex; flex-wrap: wrap; gap: 8px; }
+  .t-act .btn.ghost { color: var(--bg); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--bg) 40%, transparent); }
+  .t-act .btn.ghost:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); }
+  .toast .t-note { font-size: 14px; color: color-mix(in srgb, var(--bg) 70%, transparent); }
+  .answer {
+    display: flex; gap: 10px;
   }
   .field-in {
     flex: 1; min-height: 60px; padding: 0 20px; border-radius: 999px; border: 2px solid var(--line);
@@ -139,6 +183,6 @@
     .field { grid-column: 1; grid-row: 1 / 3; align-content: center; padding: 32px; min-height: 300px; }
     .scale { grid-column: 2; grid-row: 1; }
     .status { grid-column: 2; grid-row: 2; align-self: start; }
-    .answer { grid-column: 1 / -1; grid-row: 3; position: static; max-width: 720px; width: 100%; justify-self: center; align-self: start; }
+    .dock { grid-column: 1 / -1; grid-row: 3; position: static; max-width: 720px; width: 100%; justify-self: center; align-self: start; }
   }
 </style>

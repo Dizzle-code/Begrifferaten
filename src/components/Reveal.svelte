@@ -68,8 +68,7 @@
         return Object.keys(e.votes).length ? 'Nicht im Lexikon – bisher abgelehnt' : 'Nicht im Lexikon – gilt das?'
       }
       default:
-        if (!isAccepted(e)) return 'Tippfehler – von der Runde abgelehnt'
-        return [TIER_NAMES[e.tier as Tier], e.typo ? 'Tippfehler verziehen' : '', sc && sc.shared > 1 ? `${sc.shared}× genannt` : '']
+        return [TIER_NAMES[e.tier as Tier], sc && sc.shared > 1 ? `${sc.shared}× genannt` : '']
           .filter(Boolean).join(' · ')
     }
   }
@@ -111,7 +110,6 @@
               {#if e.cool && isAccepted(e)}<span class="star" title="Glanzstück">Glanzstück</span>{/if}
             {/if}
           </p>
-          {#if e.typo && e.label && e.label !== e.text}<p class="typed mute">getippt: {e.text}</p>{/if}
           <p class="st">
             {#if isAccepted(e) && e.status !== 'generic'}<i class="dot t{tier}"></i>{/if}
             {statusLine(e)}

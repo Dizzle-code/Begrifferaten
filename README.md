@@ -25,7 +25,10 @@ Jede Runde gibt es eine Aufgabe, z. B. **„Nenne ein Brot."** Wer nur „Brot" 
 | Glanzstück (im Lexikon markierte, besonders coole Begriffe) | +20 |
 | Geistesblitz von Mitspielern | +10 je Stimme, max. +30 |
 
-**Erkennung:** Groß-/Kleinschreibung, Umlaute (ae/ä), Artikel, Plural und Tippfehler werden toleriert.
+**Erkennung:** Groß-/Kleinschreibung, Umlaute (ae/ä), Artikel und Plural werden toleriert.
+**Tippfehler werden nie still korrigiert:** Ist ein Wort einem Lexikon-Begriff sehr ähnlich, fragt das Spiel beim Abgeben
+„Meinst du *Pumpernickel*?". Mit „Ja" wird der Lexikon-Begriff abgegeben, mit „Nein" das Wort genau so, wie es getippt wurde
+(dann stimmt die Runde darüber ab). Läuft die Zeit ab, wird immer der getippte Text abgegeben.
 Zusammensetzungen, die auf einen bekannten Begriff enden („Kürbiskern-Vollkornbrot"), gelten als eigene
 Wortschöpfung (mind. „Selten"), solange die Mehrheit nicht widerspricht. Begriffe, die nicht im Lexikon stehen,
 zählen als „Rar", wenn die Mehrheit zustimmt. Eigene Antworten kann man weder bewerten noch mit Geistesblitzen versehen.

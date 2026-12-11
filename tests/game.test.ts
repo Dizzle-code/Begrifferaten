@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PROMPTS, PROMPT_BY_ID, parseLexikon } from '../src/lib/data'
-import { matchAnswer } from '../src/lib/game/match'
+import { matchAnswer, suggest } from '../src/lib/game/match'
 import { distance, normalize } from '../src/lib/game/normalize'
 import { scoreRound, TIER_POINTS } from '../src/lib/game/scoring'
 import { apply, createLobby, adoptState, nextHost, outranks, pickQueue, setConnected, tick } from '../src/lib/game/engine'
@@ -48,8 +48,15 @@ describe('matching', () => {
     expect(m.tier).toBeGreaterThanOrEqual(1)
     expect(matchAnswer(brot, 'Pumpernickel').tier).toBeGreaterThan(m.tier)
   })
-  it('tolerates typos, plurals and aliases', () => {
-    expect(matchAnswer(brot, 'Pumpernikel').kind).toBe('typo')
+  it('never corrects typos silently, but suggests the lexicon word', () => {
+    expect(matchAnswer(brot, 'Pumpernikel').kind).toBe('unknown')
+    expect(suggest(brot, 'Pumpernikel')).toBe('Pumpernickel')
+    expect(suggest(brot, 'Vollkornbrott')).toBe('Vollkornbrot')
+    expect(suggest(brot, 'Pumpernickel')).toBeNull() // already right
+    expect(suggest(brot, 'Kuchen')).toBeNull() // nothing similar
+    expect(suggest(brot, 'Brott')).toBeNull() // short words: no guessing
+  })
+  it('tolerates plurals and aliases', () => {
     expect(matchAnswer(brot, 'Vinschger').label).toBe('Vinschgauer')
     expect(matchAnswer(brot, 'baguettes').label).toBe('Baguette')
   })
@@ -67,7 +74,7 @@ describe('matching', () => {
 })
 
 const entry = (playerId: string, over: Partial<RevealEntry>): RevealEntry => ({
-  playerId, text: 'x', key: playerId, tier: 1, cool: false, typo: false, status: 'valid',
+  playerId, text: 'x', key: playerId, tier: 1, cool: false, status: 'valid',
   left: 0, votes: {}, sparks: [], ...over
 })
 

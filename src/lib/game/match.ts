@@ -4,8 +4,6 @@ import { distance, normalize, stem, tolerance } from './normalize'
 export type MatchKind =
   /** Exactly one of the curated answers. */
   | 'exact'
-  /** Curated answer, but with a small typo / inflection. */
-  | 'typo'
   /** The generic umbrella term itself ("Brot" for "Nenne ein Brot"). */
   | 'generic'
   /** Not curated, but a compound ending in a known answer / the umbrella term
@@ -83,21 +81,7 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
   // 3) inflection (plural etc.)
   const s = stem(n)
   for (const e of idx) if (e.stem === s) return result('exact', e.def)
-  // 4) typo tolerance
-  const tol = tolerance(n.length)
-  if (tol > 0) {
-    let best: Indexed | undefined
-    let bestD = tol + 1
-    for (const e of idx) {
-      const d = distance(n, e.key, tol)
-      if (d < bestD) {
-        best = e
-        bestD = d
-      }
-    }
-    if (best) return result('typo', best.def)
-  }
-  // 5) compound: "<modifier><known answer>" or "<modifier><umbrella term>"
+  // 4) compound: "<modifier><known answer>" or "<modifier><umbrella term>"
   if (n.length >= 6) {
     for (const e of idx) {
       if (e.key.length >= 4 && n.length - e.key.length >= 3 && n.endsWith(e.key)) {
@@ -112,6 +96,29 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
     }
   }
   return { kind: 'unknown', key: n, label: capitalise(raw), tier: 0, cool: false }
+}
+
+/**
+ * Typos are never corrected silently. If an answer isn't recognised but is spelled
+ * almost like a lexicon entry, the player is asked "Meinst du …?" before submitting.
+ * Returns the suggested label, or null.
+ */
+export function suggest(prompt: PromptDef, raw: string): string | null {
+  const m = matchAnswer(prompt, raw)
+  if (m.kind !== 'unknown' && m.kind !== 'compound') return null
+  const n = normalize(raw)
+  const tol = tolerance(n.length)
+  if (tol === 0) return null
+  let best: Indexed | undefined
+  let bestD = tol + 1
+  for (const e of index(prompt)) {
+    const d = Math.min(distance(n, e.key, tol), distance(stem(n), e.stem, tol))
+    if (d < bestD) {
+      best = e
+      bestD = d
+    }
+  }
+  return best ? best.def.label : null
 }
 
 export function capitalise(raw: string): string {
