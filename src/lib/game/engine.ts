@@ -23,7 +23,8 @@ export const DEFAULT_SETTINGS: Settings = {
   rounds: 8,
   seconds: 40,
   cats: ['essen', 'tiere', 'natur', 'alltag', 'berufe', 'sport', 'welt', 'kultur', 'wissen'],
-  free: false
+  free: false,
+  votes: false
 }
 
 export interface HostState {
@@ -53,7 +54,8 @@ export function sanitizeSettings(s: Partial<Settings> | undefined): Settings {
     rounds: clamp(Math.round(Number(s?.rounds) || DEFAULT_SETTINGS.rounds), 3, 15),
     seconds: clamp(Math.round(Number(s?.seconds) || DEFAULT_SETTINGS.seconds), 15, 120),
     cats: cats.length ? cats : [...DEFAULT_SETTINGS.cats],
-    free: s?.free === true
+    free: s?.free === true,
+    votes: s?.votes === true
   }
 }
 
@@ -116,9 +118,8 @@ export function adoptState(pub: PublicState, newHostId: string, now: number): Ho
   return hs
 }
 
-/** Entries the room can vote on. */
-export const votable = (e: RevealEntry) =>
-  e.status === 'compound' || e.status === 'auto' || e.status === 'free'
+/** Entries the room can vote on (only with the setting "Abstimmungen"). */
+export const votable = (e: RevealEntry) => !!e.vote
 
 const connected = (p: PublicState) => p.players.filter((x) => x.connected)
 const player = (p: PublicState, id: string) => p.players.find((x) => x.id === id)
@@ -201,6 +202,9 @@ function endQuestion(hs: HostState, now: number) {
       tier: free ? FREE_TIER : m.tier,
       cool: m.cool,
       status,
+      vote: p.settings.votes && (status === 'auto' || status === 'compound'),
+      // free answers wait for the host – unless nobody else is playing
+      ...(status === 'free' && connected(p).length <= 1 ? { ok: true } : {}),
       left: a.left,
       votes: {},
       sparks: []
@@ -379,6 +383,17 @@ export function apply(hs: HostState, action: Action, opts: ApplyOptions): boolea
         const e = p.entries.find((x) => x.playerId === action.target)
         if (e && e.playerId !== me.id && votable(e)) {
           e.votes[me.id] = !!action.accept
+          changed = true
+        }
+      }
+      break
+    }
+    case 'confirm': {
+      // only the host decides on free answers (their own included: they are the referee)
+      if (me && me.id === p.hostId && p.phase === 'reveal' && action.round === p.round) {
+        const e = p.entries.find((x) => x.playerId === action.target)
+        if (e && e.status === 'free' && e.ok !== !!action.ok) {
+          e.ok = !!action.ok
           changed = true
         }
       }

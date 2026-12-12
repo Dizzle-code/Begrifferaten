@@ -11,8 +11,9 @@ export const TIER_NAMES: Record<Tier, string> = {
 }
 /** The umbrella term ("Brot") is valid, but barely worth it. */
 export const GENERIC_POINTS = 3
-/** Free answers (not in the dictionary, allowed by the room's settings) count as "selten". */
-export const FREE_TIER: Tier = 3
+/** Free answers (not in the dictionary, allowed by the room's settings) count as "geläufig":
+ *  making words up must not pay off. */
+export const FREE_TIER: Tier = 2
 export const COOL_BONUS = 20
 export const SPARK_POINTS = 10
 export const SPARK_MAX = 30
@@ -35,17 +36,20 @@ export function tally(e: RevealEntry): VoteTally {
   return { yes, no }
 }
 
-/** Is this entry accepted under the current votes? */
+/** Is this entry accepted? */
 export function isAccepted(e: RevealEntry): boolean {
   switch (e.status) {
     case 'generic':
     case 'valid':
       return true
-    // From the open-data dictionary or an unlisted compound: counts unless the room objects
+    // Free answer: only once the host has confirmed it
+    case 'free':
+      return e.ok === true
+    // Extended dictionary, unlisted compound: count – with "Abstimmungen" only as long
+    // as the majority doesn't object
     case 'auto':
-    case 'compound':
-    // Not in the dictionary, but the room plays with "Freie Antworten"
-    case 'free': {
+    case 'compound': {
+      if (!e.vote) return true
       const { yes, no } = tally(e)
       return no <= yes
     }

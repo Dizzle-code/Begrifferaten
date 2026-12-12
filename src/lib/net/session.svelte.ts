@@ -379,6 +379,11 @@ function confirmation(a: Action, me: string): (s: PublicState) => boolean {
         const e = s.entries.find((x) => x.playerId === a.target)
         return s.round !== a.round || s.phase !== 'reveal' || !e || !votable(e) || e.votes[me] === a.accept
       }
+    case 'confirm':
+      return (s) => {
+        const e = s.entries.find((x) => x.playerId === a.target)
+        return s.round !== a.round || s.phase !== 'reveal' || !e || e.ok === a.ok
+      }
     case 'spark':
       return (s) => {
         const e = s.entries.find((x) => x.playerId === a.target)

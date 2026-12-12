@@ -44,8 +44,10 @@ export interface Settings {
   rounds: number
   seconds: number
   cats: CategoryId[]
-  /** "Freie Antworten": words outside the dictionary may be submitted; the room decides. */
+  /** "Freie Antworten": words outside the dictionary may be submitted. */
   free: boolean
+  /** "Abstimmungen": the room may veto words from the extended dictionary and own compounds. */
+  votes: boolean
 }
 
 export interface Player {
@@ -65,10 +67,10 @@ export interface Player {
 
 /**
  * valid    – curated answer
- * auto     – found in the extended dictionary (accepted unless vetoed)
+ * auto     – found in the extended dictionary
  * generic  – the umbrella term itself
- * compound – unlisted compound of a known word (accepted unless vetoed)
- * free     – not in the lexicon, but the room allows free answers (accepted unless vetoed)
+ * compound – unlisted compound of a known word (worth what the known word is worth)
+ * free     – not in the lexicon, but the room allows free answers: counts ("geläufig") once the host confirms it
  * unknown  – not in the lexicon (never counts)
  * invalid  – nonsense / empty
  * none     – no answer given
@@ -88,7 +90,11 @@ export interface RevealEntry {
   status: EntryStatus
   /** Fraction of the answer time that was left (0..1). */
   left: number
-  /** playerId -> accept? (for status "free", "compound" and "auto"). */
+  /** The room may veto this entry (setting "Abstimmungen"; auto and compound entries). */
+  vote?: boolean
+  /** Free answers: the host's decision (undefined = not decided yet, doesn't count). */
+  ok?: boolean
+  /** playerId -> accept? */
   votes: Record<string, boolean>
   /** playerIds awarding a "Geistesblitz". */
   sparks: string[]
@@ -103,7 +109,7 @@ export interface EntryScore {
   playerId: string
   total: number
   parts: ScorePart[]
-  /** Effective tier used for scoring (accepted free answers count as "selten"). */
+  /** Effective tier used for scoring (free answers count as "geläufig"). */
   tier: Tier | 0
   shared: number
   accepted: boolean
@@ -161,6 +167,7 @@ export type Action =
   | { t: 'answer'; id: string; round: number; text: string }
   | { t: 'vote'; id: string; round: number; target: string; accept: boolean }
   | { t: 'spark'; id: string; round: number; target: string; on: boolean }
+  | { t: 'confirm'; id: string; round: number; target: string; ok: boolean }
   | { t: 'ready'; id: string; round: number; phase: Phase }
   | { t: 'settings'; id: string; settings: Settings }
   | { t: 'start'; id: string }

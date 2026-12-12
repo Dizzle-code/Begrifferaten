@@ -103,9 +103,8 @@ await answerAll(words)
 for (const p of players) await waitPhase(p, '.rv')
 log('reveal reached on all 3')
 await host.waitForTimeout(3500)
-// Bob vetoes Cleo's made-up compound
-const voteBtn = bob.getByRole('button', { name: /^Gilt nicht/ })
-if (await voteBtn.count()) { await voteBtn.first().click(); log('bob voted') }
+// no voting by default: nobody can veto Cleo's compound
+if (await bob.getByRole('button', { name: /^Gilt nicht/ }).count()) fail('vote buttons shown although "Abstimmungen" is off')
 const spark = host.getByRole('button', { name: 'Geistesblitz vergeben' })
 if (await spark.count()) { await spark.first().click(); log('host sparked') }
 await host.waitForTimeout(600)
@@ -123,7 +122,7 @@ if (scoresHost.join() !== scoresBob.join()) fail('scores differ between devices'
 const byName = await host.evaluate(() => Object.fromEntries(window.__bg.session().state.players.map((p) => [p.name, p.score])))
 log('scores', JSON.stringify(byName))
 if (!(byName.Bob > byName.Hanna && byName.Hanna > 0)) fail('rare word should beat common word')
-if (byName.Cleo !== 0) fail('vetoed compound should score 0')
+if (!(byName.Cleo > 0)) fail('compound should count without voting')
 for (const p of players) await p.getByRole('button', { name: /Nächste Aufgabe/ }).click()
 
 // Round 2: host leaves mid-question → Bob (earliest joiner) must take over
@@ -324,7 +323,7 @@ log('final:', (await bob.locator('.hero h1').textContent())?.trim())
   await p.waitForTimeout(1200)
   const status = (await p.locator('.card .st').first().textContent()).trim()
   log(`free answer → ${status}`)
-  if (!status.startsWith('Freie Antwort')) fail(`free answer status: ${status}`)
+  if (!status.includes('freie Antwort')) fail(`free answer status: ${status}`)
   // nonsense is still refused
   await p.getByRole('button', { name: /^Weiter/ }).click()
   await p.getByRole('button', { name: /Nächste Aufgabe/ }).click()

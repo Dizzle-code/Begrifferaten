@@ -95,10 +95,8 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
     return { kind: 'generic', key: 'oberbegriff', label: capitalise(raw), tier: 0, cool: false }
   }
 
-  // 3) inflection (plural etc.)
-  const s = stem(n)
-  for (const e of idx) if (e.stem === s) return result('exact', e.def)
-  // 3b) English word for a known answer: counts as the German one ("cheese" -> Käse)
+  // 3) English word for a known answer: counts as the German one ("cheese" -> Käse) –
+  //    before inflections, or "rhine" would be read as a form of the river "Rhin"
   const de = translate(prompt, raw)
   if (de) {
     const k = normalize(de)
@@ -108,13 +106,17 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
     const e = lookup(prompt, k)
     if (e) return result('exact', e.def, { translated: true })
   }
+  // 3b) inflection (plural etc.)
+  const s = stem(n)
+  for (const e of idx) if (e.stem === s) return result('exact', e.def)
   // 4) one letter off a lexicon word: a typo ("Schribtisch"), even if it ends like a known word
   if (nearest(prompt, n, 1)) return { kind: 'unknown', key: n, label: capitalise(raw), tier: 0, cool: false }
   // 5) compound of a known answer: "<modifier><answer>" ("Kürbiskern|vollkornbrot")
   if (n.length >= 6) {
     for (const e of idx) {
       if (e.key.length >= 4 && n.length - e.key.length >= 3 && n.endsWith(e.key)) {
-        const tier = Math.min(5, Math.max(3, e.def.tier + 1)) as Tier
+        // worth what the known word is worth: gluing on a prefix must not pay off
+        const tier = Math.min(4, e.def.tier) as Tier
         return { kind: 'compound', key: n, label: capitalise(raw), tier, cool: false }
       }
     }
@@ -125,7 +127,7 @@ export function matchAnswer(prompt: PromptDef, raw: string): MatchResult {
   if (n.length >= 6) {
     for (const h of heads) {
       if (h.length >= 3 && n.length - h.length >= 3 && n.endsWith(h)) {
-        return { kind: 'compound', key: n, label: capitalise(raw), tier: 3, cool: false }
+        return { kind: 'compound', key: n, label: capitalise(raw), tier: 2, cool: false }
       }
     }
   }

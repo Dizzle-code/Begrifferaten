@@ -124,15 +124,23 @@
         {/each}
       </div>
     </div>
-    <button class="toggle" role="switch" aria-checked={s.settings.free} disabled={!host} onclick={() => update({ free: !s.settings.free })}>
-      <span class="tg-text">
-        <span class="label">Freie Antworten</span>
-        <span class="tg-sub mute">{s.settings.free
-          ? 'Auch Wörter, die nicht im Wörterbuch stehen, dürfen abgegeben werden – die Runde stimmt ab.'
-          : 'Nur Begriffe aus dem Wörterbuch werden angenommen.'}</span>
-      </span>
-      <span class="knob" aria-hidden="true"><i></i></span>
-    </button>
+    {#snippet toggle(on: boolean, label: string, sub: string, flip: () => void)}
+      <button class="toggle" role="switch" aria-checked={on} disabled={!host} onclick={flip}>
+        <span class="tg-text">
+          <span class="label">{label}</span>
+          <span class="tg-sub mute">{sub}</span>
+        </span>
+        <span class="knob" aria-hidden="true"><i></i></span>
+      </button>
+    {/snippet}
+    {@render toggle(s.settings.free, 'Freie Antworten', s.settings.free
+      ? 'Auch Wörter, die nicht im Wörterbuch stehen, dürfen abgegeben werden. Der Gastgeber entscheidet, ob sie zählen („geläufig“).'
+      : 'Nur Begriffe aus dem Wörterbuch werden angenommen.', () => update({ free: !s.settings.free }))}
+    {#if !solo}
+      {@render toggle(s.settings.votes, 'Abstimmungen', s.settings.votes
+        ? 'Die Runde kann Wörter aus dem erweiterten Wörterbuch und eigene Wortschöpfungen per Mehrheit ablehnen.'
+        : 'Das Wörterbuch entscheidet – niemand kann Antworten abwählen.', () => update({ votes: !s.settings.votes }))}
+    {/if}
   </section>
 
   <div class="go">
@@ -170,6 +178,7 @@
   .kick:hover { background: var(--panel2); color: var(--coral); }
   .hint { font-size: 15px; margin-top: 10px; }
   .settings { display: grid; gap: 16px; }
+  .toggle + .toggle { margin-top: 4px; }
   .grp .label { margin-bottom: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .seg button:disabled, .chip:disabled, .toggle:disabled { cursor: default; }

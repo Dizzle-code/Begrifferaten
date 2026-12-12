@@ -10,7 +10,7 @@ Jede Runde gibt es eine Aufgabe, z. B. **„Nenne ein Brot."** Wer nur „Brot" 
 1. **Raum erstellen** → 5-stelliger Raumcode, Einladung per Teilen-Dialog, Link oder QR-Code.
 2. **Aufgabe**: Jeder gibt einen Begriff ab, solange die Zeit läuft (ein Entwurf wird kurz vor Ablauf automatisch abgegeben).
 3. **Auflösung**: Die Antworten werden der Reihe nach aufgedeckt – die seltenste zuletzt – und landen auf der *Seltenheitsleiter*.
-   Unbekannte Wörter werden per Abstimmung zugelassen, besonders gute Ideen bekommen einen *Geistesblitz*.
+   Besonders gute Ideen bekommen einen *Geistesblitz* von den Mitspielern.
 4. **Punktestand** mit animierter Rangliste, am Ende Siegertreppchen und die besten Begriffe der Partie.
 
 ## Punkte – fair und nachvollziehbar
@@ -34,14 +34,18 @@ Jede Runde gibt es eine Aufgabe, z. B. **„Nenne ein Brot."** Wer nur „Brot" 
 
 Bei englischen Wörtern und Oberbegriffen entscheidet der Spieler („Ja" oder „So abgeben"), beides zählt.
 Zusammensetzungen, die auf einen bekannten Begriff enden („Kürbiskern-Vollkornbrot"), gelten als eigene
-Wortschöpfung (mind. „Selten"), solange die Mehrheit nicht widerspricht. **Wörter, die nicht im Wörterbuch stehen,
+Wortschöpfung und bringen so viel wie der bekannte Begriff – ein angeklebtes Wort lohnt sich also nicht. **Wörter, die nicht im Wörterbuch stehen,
 lassen sich gar nicht erst abgeben** („Kennt das Wörterbuch nicht – versuch ein anderes Wort"); dasselbe gilt für
 Tippfehler (nur „Ja, *Vorschlag*" oder selbst korrigieren) und Nicht-Wörter. Auch wenn die Zeit abläuft, wird nur
 abgegeben, was zählt.
 
 **Freie Antworten** (Schalter in den Spielregeln der Lobby, standardmäßig aus): Ist er an, darf man auch Wörter
-abgeben, die nicht im Wörterbuch stehen – nach einem Hinweis („Trotzdem abgeben"). Sie gelten als „Selten", solange
-die Mehrheit nicht widerspricht. Nicht-Wörter bleiben gesperrt. Eigene Antworten kann man weder bewerten noch mit Geistesblitzen versehen.
+abgeben, die nicht im Wörterbuch stehen – nach einem Hinweis („Trotzdem abgeben"). Sie zählen als „Geläufig", aber
+nur, wenn der Gastgeber sie beim Aufdecken anerkennt (allein gespielt zählen sie sofort). Nicht-Wörter bleiben gesperrt.
+
+**Abstimmungen** (Schalter, standardmäßig aus): Ohne Abstimmung entscheidet allein das Wörterbuch, niemand kann
+Antworten abwählen. Ist der Schalter an, kann die Runde Wörter aus dem erweiterten Wörterbuch und eigene
+Wortschöpfungen per Mehrheit ablehnen. Eigene Antworten kann man weder bewerten noch mit Geistesblitzen versehen.
 
 **Wörterbuch.** Kern ist das handkuratierte Lexikon (`src/lib/data/lexikon-*.ts`): 36 Aufgaben aus 9 Themen mit über
 4.000 eingestuften Begriffen, als einfache Textliste leicht erweiterbar:
@@ -70,7 +74,7 @@ und ein **erweitertes Wörterbuch** (`src/lib/data/generated.json`) mit rund 87.
 - [wordfreq](https://github.com/rspeer/wordfreq) – Worthäufigkeit → Seltenheitsstufe.
 
 Mehrdeutige Treffer werden gefiltert (z. B. „Organ → Reichstag“). Handverlesene Einträge haben immer Vorrang;
-Wörter aus dem erweiterten Wörterbuch sind höchstens „Rar“ und zählen, solange die Runde nicht mehrheitlich widerspricht.
+Wörter aus dem erweiterten Wörterbuch sind höchstens „Rar“ und zählen immer (mit eingeschalteten Abstimmungen, solange die Runde nicht mehrheitlich widerspricht).
 
 **Englisch:** Englische Antworten zählen wie das deutsche Wort („cheese“ = Käse; der Hinweis bietet die deutsche
 Schreibweise an). Gibt es kein deutsches Wort, zählt der englische Begriff selbst („Brownie“).

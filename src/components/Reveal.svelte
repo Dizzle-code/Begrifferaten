@@ -61,14 +61,30 @@
       case 'none': return 'Keine Antwort'
       case 'invalid': return 'Kein gültiges Wort'
       case 'generic': return 'Nur der Oberbegriff'
-      case 'auto': return isAccepted(e) ? `${TIER_NAMES[e.tier as Tier]} · aus dem Wörterbuch – gilt, solange keiner widerspricht` : 'Von der Runde abgelehnt'
-      case 'compound': return isAccepted(e) ? 'Eigene Wortschöpfung – gilt, solange keiner widerspricht' : 'Von der Runde abgelehnt'
-      case 'free': return isAccepted(e) ? 'Freie Antwort – gilt, solange keiner widerspricht' : 'Von der Runde abgelehnt'
+      case 'free':
+        return e.ok === true ? `${TIER_NAMES[e.tier as Tier]} · freie Antwort, vom Gastgeber anerkannt`
+          : e.ok === false ? 'Freie Antwort – vom Gastgeber nicht anerkannt'
+          : 'Freie Antwort – wartet auf den Gastgeber'
+      case 'auto':
+      case 'compound': {
+        if (!isAccepted(e)) return 'Von der Runde abgelehnt'
+        const what = e.status === 'auto' ? 'aus dem erweiterten Wörterbuch' : 'eigene Wortschöpfung'
+        return `${TIER_NAMES[e.tier as Tier]} · ${what}${votable(e) ? ' – gilt, solange keiner widerspricht' : ''}`
+      }
       case 'unknown': return 'Nicht im Wörterbuch – zählt nicht'
       default:
         return [TIER_NAMES[e.tier as Tier], sc && sc.shared > 1 ? `${sc.shared}× genannt` : '']
           .filter(Boolean).join(' · ')
     }
+  }
+
+  const isHost = $derived(s.hostId === meId)
+  const solo = $derived(here.length <= 1)
+  const openFree = $derived(isHost && !solo ? s.entries.filter((e) => e.status === 'free' && e.ok === undefined).length : 0)
+
+  function confirm(e: RevealEntry, ok: boolean) {
+    buzz(10)
+    session.act({ t: 'confirm', round: s.round, target: e.playerId, ok })
   }
 
   function vote(e: RevealEntry, accept: boolean) {
@@ -115,6 +131,12 @@
           {#if sc && sc.parts.length > 1}
             <p class="parts mute">{sc.parts.map((x) => `${x.label} ${x.pts}`).join(' · ')}</p>
           {/if}
+          {#if isHost && !solo && e.status === 'free'}
+            <div class="acts">
+              <button class="vote yes" aria-pressed={e.ok === true} onclick={() => confirm(e, true)}>Anerkennen</button>
+              <button class="vote no" aria-pressed={e.ok === false} onclick={() => confirm(e, false)}>Nicht anerkennen</button>
+            </div>
+          {/if}
           {#if !mineEntry && e.status !== 'none' && e.status !== 'invalid'}
             <div class="acts">
               {#if votable(e)}
@@ -152,6 +174,9 @@
 
   <div class="go">
     {#if all}
+      {#if openFree > 0}
+        <p class="nudge">Entscheide noch über {openFree === 1 ? 'eine freie Antwort' : `${openFree} freie Antworten`} – unbestätigt zählen sie nicht.</p>
+      {/if}
       {#if openVotes > 0}
         <p class="nudge">Stimm noch über {openVotes === 1 ? 'eine Antwort' : `${openVotes} Antworten`} ab.</p>
       {/if}

@@ -58,7 +58,7 @@
     }
   })
 
-  /** "Freie Antworten": words outside the dictionary may be submitted, the room votes on them. */
+  /** "Freie Antworten": words outside the dictionary may be submitted. */
   const free = $derived(s.settings.free)
   /** Words that wouldn't count (unknown, typo, nonsense) can't be submitted at all. */
   const blocking = (c: Check | null) =>
@@ -150,7 +150,7 @@
         </div>
         <p class="t-note mute">
           {#if hint.kind === 'translate'}„{hint.typed}" ist Englisch – zählt auch so, auf Deutsch heißt es {label}.
-          {:else if free}„{hint.typed}" steht nicht im Wörterbuch – so abgegeben entscheidet die Runde, ob es zählt.
+          {:else if free}„{hint.typed}" steht nicht im Wörterbuch – so abgegeben zählt es nur, wenn der Gastgeber es anerkennt.
           {:else}„{hint.typed}" steht nicht im Wörterbuch und würde nicht zählen.{/if}
         </p>
       {:else if hint.kind === 'generic'}
@@ -166,7 +166,7 @@
           <button class="btn small" type="button" onclick={() => send(hint!.typed)}>Trotzdem abgeben</button>
           <button class="btn ghost small" type="button" onclick={rethink}>Anderes Wort</button>
         </div>
-        <p class="t-note mute">Freie Antworten sind an: Die Runde stimmt ab. Gilt sie, zählt sie als „selten".</p>
+        <p class="t-note mute">Freie Antworten sind an: zählt als „geläufig"{session.code === 'SOLO' ? '' : ', wenn der Gastgeber sie anerkennt'}.</p>
       {:else if hint.kind === 'unknown'}
         <p id="mt"><b>{hint.typed}</b> kennt das Wörterbuch nicht.</p>
         <div class="t-act">

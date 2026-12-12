@@ -67,7 +67,8 @@ describe('matching', () => {
   it('recognises compounds of known words', () => {
     const m = matchAnswer(brot, 'Kürbiskern-Vollkornbrot')
     expect(m.kind).toBe('compound')
-    expect(m.tier).toBeGreaterThanOrEqual(3)
+    // worth what the known word is worth: gluing on a prefix doesn't pay off
+    expect(m.tier).toBe(matchAnswer(brot, 'Vollkornbrot').tier)
     expect(matchAnswer(brot, 'Quinoabrot').kind).toBe('compound')
   })
   it('flags nonsense and unknown words', () => {
@@ -96,16 +97,24 @@ describe('scoring', () => {
     const s = scoreRound([entry('a', { key: 'k', tier: 3 }), entry('b', { key: 'k', tier: 3 })])
     expect(s[0].parts[0].pts).toBe(Math.round(TIER_POINTS[3] / 2))
   })
-  it('unknown answers never count, compounds count unless the room vetoes them', () => {
+  it('unknown answers never count; compounds count, with "Abstimmungen" unless vetoed', () => {
     const u = entry('a', { status: 'unknown', tier: 0, votes: { b: true, c: true } })
     expect(scoreRound([u])[0].total).toBe(0)
-    const c = entry('a', { status: 'compound', tier: 3 })
-    expect(scoreRound([c])[0].accepted).toBe(true)
-    c.votes = { b: false }
+    const c = entry('a', { status: 'compound', tier: 3, votes: { b: false } })
+    expect(scoreRound([c])[0].accepted).toBe(true) // no voting: a "no" changes nothing
+    c.vote = true
     expect(scoreRound([c])[0].accepted).toBe(false)
   })
+  it('free answers only count once the host confirms them', () => {
+    const f = entry('a', { status: 'free', tier: 2 })
+    expect(scoreRound([f])[0].accepted).toBe(false)
+    f.ok = true
+    expect(scoreRound([f])[0].total).toBeGreaterThan(0)
+    f.ok = false
+    expect(scoreRound([f])[0].accepted).toBe(false)
+  })
   it('authors cannot vote or spark for themselves', () => {
-    const u = entry('a', { status: 'compound', tier: 3, votes: { a: true, b: false }, sparks: ['a'] })
+    const u = entry('a', { status: 'compound', tier: 3, vote: true, votes: { a: true, b: false }, sparks: ['a'] })
     expect(scoreRound([u])[0].total).toBe(0)
     const v = entry('a', { status: 'compound', tier: 3, votes: {}, sparks: ['a'] })
     expect(scoreRound([v])[0].parts.some((x) => x.label.includes('Geistesblitz'))).toBe(false)
@@ -165,10 +174,10 @@ describe('engine', () => {
   it('only the host may start or change settings', () => {
     const { hs } = game()
     expect(apply(hs, { t: 'start', id: 'b' }, { now: 2000 })).toBe(false)
-    expect(apply(hs, { t: 'settings', id: 'b', settings: { rounds: 5, seconds: 20, cats: ['tiere'], free: true } }, { now: 2000 })).toBe(false)
+    expect(apply(hs, { t: 'settings', id: 'b', settings: { rounds: 5, seconds: 20, cats: ['tiere'], free: true, votes: true } }, { now: 2000 })).toBe(false)
   })
 
-  it('"Freie Antworten" is off by default and lets unknown words go to a vote when on', () => {
+  it('"Freie Antworten" is off by default; free answers need the host when on', () => {
     const play = (free: boolean) => {
       const hs = createLobby('ABCDE', host, 1000, { rounds: 3, seconds: 30, cats: ['essen'], free })
       apply(hs, { t: 'hello', ...bob }, { now: 1500 })
@@ -186,13 +195,34 @@ describe('engine', () => {
     const on = play(true)
     const e = on.pub.entries.find((x) => x.playerId === 'h')!
     expect(e.status).toBe('free')
-    expect(e.tier).toBe(3)
-    expect(scoreRound(on.pub.entries)[0].accepted).toBe(true)
-    // Bob can vote it down
-    expect(apply(on, { t: 'vote', id: 'b', round: 1, target: 'h', accept: false }, { now: 4000 })).toBe(true)
+    expect(e.tier).toBe(2)
+    expect(e.vote).toBe(false)
+    expect(scoreRound(on.pub.entries)[0].accepted).toBe(false) // waits for the host
+    // Bob can neither vote on it nor confirm it
+    expect(apply(on, { t: 'vote', id: 'b', round: 1, target: 'h', accept: true }, { now: 4000 })).toBe(false)
+    expect(apply(on, { t: 'confirm', id: 'b', round: 1, target: 'h', ok: true }, { now: 4000 })).toBe(false)
     expect(scoreRound(on.pub.entries)[0].accepted).toBe(false)
+    // the host confirms
+    expect(apply(on, { t: 'confirm', id: 'h', round: 1, target: 'h', ok: true }, { now: 4100 })).toBe(true)
+    expect(scoreRound(on.pub.entries)[0].accepted).toBe(true)
     // nonsense stays nonsense
     expect(on.pub.entries.find((x) => x.playerId === 'b')!.status).not.toBe('free')
+  })
+
+  it('without "Abstimmungen" nobody can veto, with it the room can', () => {
+    for (const votes of [false, true]) {
+      const hs = createLobby('ABCDE', host, 1000, { rounds: 3, seconds: 30, cats: ['essen'], votes })
+      apply(hs, { t: 'hello', ...bob }, { now: 1500 })
+      apply(hs, { t: 'start', id: 'h' }, { now: 2000 })
+      hs.pub.prompt = { ...hs.pub.prompt!, id: 'brot' }
+      apply(hs, { t: 'answer', id: 'h', round: 1, text: 'Quatschbrötchen' }, { now: 3000 })
+      apply(hs, { t: 'answer', id: 'b', round: 1, text: 'Pumpernickel' }, { now: 3000 })
+      const e = hs.pub.entries.find((x) => x.playerId === 'h')!
+      expect(e.status).toBe('compound')
+      expect(apply(hs, { t: 'vote', id: 'b', round: 1, target: 'h', accept: false }, { now: 4000 })).toBe(votes)
+      expect(scoreRound(hs.pub.entries)[0].accepted).toBe(!votes)
+    }
+    expect(createLobby('ABCDE', host, 0).pub.settings.votes).toBe(false)
   })
 
   it('only the host may toggle "Freie Antworten"', () => {
@@ -240,7 +270,7 @@ describe('engine', () => {
   })
 
   it('spreads prompts over categories and avoids recent ones', () => {
-    const q = pickQueue({ rounds: 9, seconds: 30, cats: ['essen', 'tiere', 'welt'], free: false }, ['brot'], Math.random)
+    const q = pickQueue({ rounds: 9, seconds: 30, cats: ['essen', 'tiere', 'welt'], free: false, votes: false }, ['brot'], Math.random)
     expect(q).toHaveLength(9)
     expect(q).not.toContain('brot')
     expect(new Set(q).size).toBe(9)
@@ -270,10 +300,10 @@ describe('extended dictionary', () => {
     expect(m.tier).toBe(PROMPT_BY_ID.get('brot')!.answers.find((a) => a.label === 'Pumpernickel')!.tier)
   })
 
-  it('dictionary words count unless the room vetoes them', () => {
+  it('dictionary words count; with "Abstimmungen" unless the room vetoes them', () => {
     const e = (votes: Record<string, boolean>): RevealEntry => ({
       playerId: 'a', text: 'Dreikornbrot', label: 'Dreikornbrot', key: 'dreikornbrot', tier: 4, cool: false,
-      status: 'auto', left: 0, votes, sparks: []
+      status: 'auto', vote: true, left: 0, votes, sparks: []
     })
     expect(scoreRound([e({})])[0].total).toBe(TIER_POINTS[4])
     expect(scoreRound([e({ b: false, c: false, d: true })])[0].total).toBe(0)
@@ -288,6 +318,8 @@ describe('submit check', () => {
     expect(check(p('obst'), 'Strawberries')).toMatchObject({ kind: 'translate', label: 'Erdbeere' })
     expect(check(p('saeugetier'), 'elephant')).toMatchObject({ kind: 'translate', label: 'Elefant' })
     expect(translate(p('instrument'), 'violin')).toBe('Geige')
+    // English beats a German inflection: "rhine" is the Rhein, not a form of the river "Rhin"
+    expect(check(p('fluss'), 'rhine')).toMatchObject({ kind: 'translate', label: 'Rhein' })
   })
 
   it('suggests a lexicon word for typos', () => {
